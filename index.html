@@ -533,7 +533,7 @@ function rOrder(){
  if(mode==="work")return rOrderWork();
  const ms=mutuals();resolve(ms);
  if(draft.to&&!ms.includes(draft.to))draft.to=null;
- const sh=MENU.shops.map(x=>x.name).filter(n=>n!=="おねがい"),cats=sh.filter(n=>n==="スーパー").concat([FAV],sh.filter(n=>n!=="スーパー"));if(!cats.includes(cat))cat=cats[0];const items=shopItems(cat);
+ const sh=MENU.shops.map(x=>x.name).filter(n=>n!=="おねがい"),cats=[FAV].concat(sh.filter(n=>n==="スーパー"),sh.filter(n=>n!=="スーパー"));if(!cats.includes(cat))cat=cats[1];const items=shopItems(cat);
  const busy=menuRun.requestedAt&&!(menuRun.finishedAt>menuRun.requestedAt)&&Date.now()-menuRun.requestedAt<20*60e3;
  const upd=new Date(MENU.updatedAt||0);
  const sx=($("#v-order .cats")||{}).scrollLeft||0,fx=($("#v-order .friends")||{}).scrollLeft||0;
