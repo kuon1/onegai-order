@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>おねがいオーダー</title>
-<meta name="claude:search" content="おねがいオーダーは、買いものから日常・仕事の作業依頼まで頼めて、進捗を％とワンタップで報告し合える、引き受けたおねがいをチェックリスト付きのタスクで管理できる、フレンドコードで相互フォローした友だち同士で、おつかいやお願いを注文し合えるモバイルオーダー風アプリ。ファミリーマート・セブン-イレブン・ローソン・スーパー・ドン・キホーテ・ダイソー・Seriaのメニューから品物を選んでカートに入れ（よく買う物はお気に入り登録）、「くださいっ！」「くださいっ！(条件付き)」「割り勘」「金は出す！」から選んで送信します。条件付きでは受け取った相手が交換条件を出し、頼んだ側がOKすると成立します。届いた注文は受付・購入・受け取りまで注文番号つきのチケットで進み、精算タブで貸し借りが分かります。黄色い注文票のような見た目です。">
+<meta name="claude:search" content="おねがいオーダーは、買いものから日常・仕事の作業依頼まで頼めて、進捗を％とワンタップで報告し合える、引き受けたおねがいをチェックリスト付きのタスクで管理できる、フレンドコードで相互フォローした友だち同士で、おつかいやお願いを注文し合えるモバイルオーダー風アプリ。ファミリーマート・セブン-イレブン・ローソン・スーパー・ドン・キホーテ・ダイソー・Seriaのメニューから品物を選んでカートに入れ（よく買う物はお気に入り登録）、「おねがいっ！」「おねがいっ！(条件付き)」「割り勘」「金は出す！」から選んで送信します。条件付きでは受け取った相手が交換条件を出し、頼んだ側がOKすると成立します。届いた注文は受付・購入・受け取りまで注文番号つきのチケットで進み、精算タブで貸し借りが分かります。黄色い注文票のような見た目です。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
@@ -174,7 +174,7 @@ let MENU=DEFAULT_MENU,favs=[],menuRun={},menuCfg={},mcp=null,owner=false;
 const FAV="★お気に入り";
 const validMenu_=v=>v&&Array.isArray(v.shops)&&v.shops.length&&v.shops.every(x=>x&&typeof x.name==="string"&&Array.isArray(x.items));
 const shopItems=c=>c===FAV?favs.map(f=>[f.name,f.price,f.est,f.shop]):((MENU.shops.find(x=>x.name===c)||{items:[]}).items.map(it=>[String(it[0]),Number(it[1])||0,it[2]?1:0,c]));
-const TYPES={kudasai:["くださいっ！","おごってほしい"],joken:["くださいっ！(条件付き)","相手の条件しだい"],warikan:["割り勘","半分ずつ払う"],kanedasu:["金は出す！","全額こっち持ち"]};
+const TYPES={kudasai:["おねがいっ！","おごってほしい"],joken:["おねがいっ！(条件付き)","相手の条件しだい"],warikan:["割り勘","半分ずつ払う"],kanedasu:["金は出す！","全額こっち持ち"]};
 const ST=["sent","accepted","bought","done"],STL=["送信","受付","購入","受取"];
 const STJ=["sent","proposed","accepted","bought","done"],STLJ=["送信","条件","成立","購入","受取"];
 const free=o=>o.type==="kudasai"||o.type==="joken";
@@ -310,7 +310,7 @@ const PRIO={high:"急ぎ",mid:"普通",low:"いつでも"};
 const MOODS={ok:["順調","#2f9e44"],wait:["確認待ち","#2a6df4"],late:["少し遅れ","#d9480f"],help:["相談したい","#e03131"]};
 const PHR=["着手しました","半分くらい終わりました","あと少しです","今日中に終わりそう","確認したいことがあります","少し時間をください"];
 const REACT=["ありがとう！","急ぎでお願い","ゆっくりでOK","了解です"];
-const WTYPES={kudasai:["くださいっ！","無償でおねがい"],joken:["くださいっ！(条件付き)","相手の条件しだい"],kanedasu:["金は出す！","お礼を払う"]};
+const WTYPES={kudasai:["おねがいっ！","無償でおねがい"],joken:["おねがいっ！(条件付き)","相手の条件しだい"],kanedasu:["金は出す！","お礼を払う"]};
 const isWork=o=>o&&o.kind==="work";
 let mode="shop",wcat="日常",wForce=true;
 let wd={title:"",detail:"",subs:"",prio:"mid",due:"",reward:"",type:"kudasai"};
@@ -483,7 +483,7 @@ function kindStats(){const st={xp:0,tasks:0,shop:0,work:0,free:0,thxGot:0,thxSen
  const zd=zenDays();st.zenDays=zd.size;st.xp+=XPR.zen*zd.size;st.zenBest=zenBest(zd);
  let lv=1,rest=st.xp,need=20;while(rest>=need){rest-=need;lv++;need=20+10*(lv-1)}
  st.lv=lv;st.cur=rest;st.need=need;st.title=TITLES.filter(t=>t[0]<=lv).pop()[1];st.next=TITLES.find(t=>t[0]>lv)||null;st.best=Math.max(0,...Object.values(st.per));return st}
-const BADGES=[["🌱","はじめての親切","おねがいを1回こなす",s=>s.tasks>=1],["🛍️","おつかい名人","お買いものを10回",s=>s.shop>=10],["💼","仕事人","作業依頼を5回",s=>s.work>=5],["🎁","太っ腹","「くださいっ！」に5回応える",s=>s.free>=5],["💌","感謝コレクター","感謝を10回もらう",s=>s.thxGot>=10],["🙏","感謝上手","感謝を10回送る",s=>s.thxSent>=10],["🤝","頼れる相棒","同じ人を10回助ける",s=>s.best>=10],["🌈","みんなの味方","5人以上を助ける",s=>s.people.size>=5],["☀️","一日一善","一日一善を達成する",s=>s.zenDays>=1],["🔥","三日坊主卒業","一日一善を3日連続",s=>s.zenBest>=3],["🌟","一日一善の鑑","一日一善を7日連続",s=>s.zenBest>=7],["📅","善行30日","一日一善を合計30日",s=>s.zenDays>=30]];
+const BADGES=[["🌱","はじめての親切","おねがいを1回こなす",s=>s.tasks>=1],["🛍️","おつかい名人","お買いものを10回",s=>s.shop>=10],["💼","仕事人","作業依頼を5回",s=>s.work>=5],["🎁","太っ腹","「おねがいっ！」に5回応える",s=>s.free>=5],["💌","感謝コレクター","感謝を10回もらう",s=>s.thxGot>=10],["🙏","感謝上手","感謝を10回送る",s=>s.thxSent>=10],["🤝","頼れる相棒","同じ人を10回助ける",s=>s.best>=10],["🌈","みんなの味方","5人以上を助ける",s=>s.people.size>=5],["☀️","一日一善","一日一善を達成する",s=>s.zenDays>=1],["🔥","三日坊主卒業","一日一善を3日連続",s=>s.zenBest>=3],["🌟","一日一善の鑑","一日一善を7日連続",s=>s.zenBest>=7],["📅","善行30日","一日一善を合計30日",s=>s.zenDays>=30]];
 const RESEARCH=[
  ["幸福感が上がる","27件の研究・約4,000人を統合したメタ分析で、親切な行動をすると本人の幸福感が上がることが確認されました（効果は小〜中程度）。",[["Curry ほか（2018）Journal of Experimental Social Psychology（論文情報）","https://research.tilburguniversity.edu/en/publications/happy-to-help-a-systematic-review-and-meta-analysis-of-the-effect/"],["オックスフォード大学の発表（英語）","https://ox.ac.uk/node/512686"]]],
  ["数えるだけでも幸せに","日本の大学生を対象にした研究で、自分がした親切を1週間数えるだけで幸福感が高まりました。このレベル表示も、あなたの親切を数える仕組みです。",[["大竹恵子ほか（2006）Journal of Happiness Studies","https://link.springer.com/doi/10.1007/s10902-005-3650-z"]]],
@@ -498,7 +498,7 @@ function kindCard(){const k=kindStats();
 function kindSheet(){const k=kindStats();
  openSheet(`<h2 style="margin-top:0">親切心 Lv.${k.lv}「${esc(k.title)}」</h2>
  <div class="sum"><div>こなしたおねがい<b>${k.tasks}回</b></div><div>もらった感謝<b>${k.thxGot}回</b></div></div>
- <p class="note">ポイント：おねがいを完了 +${XPR.task}／作業依頼 +${XPR.work}／「くださいっ！」に応える +${XPR.free}／感謝をもらう +${XPR.thx}／感謝を送る +${XPR.sent}／一日一善 +${XPR.zen}（1日1回）</p>
+ <p class="note">ポイント：おねがいを完了 +${XPR.task}／作業依頼 +${XPR.work}／「おねがいっ！」に応える +${XPR.free}／感謝をもらう +${XPR.thx}／感謝を送る +${XPR.sent}／一日一善 +${XPR.zen}（1日1回）</p>
  <h2>バッジ</h2><div class="bdg">${BADGES.map(([e,n,d,f])=>`<div class="${f(k)?"":"off"}"><b>${e} ${esc(n)}</b>${esc(d)}</div>`).join("")}</div>
  <h2>称号</h2><ul class="titles">${TITLES.map(([l,t])=>`<li class="${l<=k.lv?"":"off"}"><span>${l<=k.lv?"🏅":"🔒"} ${esc(t)}</span><span>Lv.${l}</span></li>`).join("")}</ul>
  <h2>親切をするとどうなる？（研究より）</h2><p class="note">ここで紹介する研究データは、2026年12月時点（確認できた最終更新時点）の情報です。リンク先は移動・削除されて、開けなくなっている可能性があります。</p>
@@ -567,7 +567,7 @@ function rSettle(){
  <h2>友だちごと</h2>${Object.entries(per).map(([id,v])=>`<div class="row">${av(id)}<div class="nm">${esc(nm(id))}<small>${v>0?"受け取る":"払う"}</small></div><b style="padding-right:8px;white-space:nowrap">${yen(Math.abs(v))}</b></div>`).join("")||'<p class="note">未精算の注文はありません。</p>'}
  <h2>交換条件の約束</h2>${prom.map(o=>{const mine=o.from===me,id=mine?o.to:o.from;return `<div class="row">${av(id)}<div class="nm">${esc(o.cond||"")}<small>${mine?"あなたが"+esc(nm(id))+"に果たす":esc(nm(id))+"があなたに果たす"}</small></div></div>`}).join("")||'<p class="note">未完了の約束はありません。</p>'}
  <h2>感謝の記録</h2><div class="sum"><div>もらった感謝<b>${done.filter(o=>o.to===me&&hasThx(o)).length}回</b></div><div>送った感謝<b>${done.filter(o=>o.from===me&&hasThx(o)).length}回</b></div></div>
- <h2>くださいっ！の記録</h2><div class="sum"><div>おごってもらった<b>${treated}回</b></div><div>おごった<b>${treat}回</b></div></div>
+ <h2>おねがいっ！の記録</h2><div class="sum"><div>おごってもらった<b>${treated}回</b></div><div>おごった<b>${treat}回</b></div></div>
  <p class="note">「購入」まで進んだ注文が未精算に入り、頼んだ人が「受け取って払った」を押すと消えます。</p>`;
 }
 
