@@ -173,7 +173,7 @@ const DEFAULT_MENU={"updatedAt": 1796982000000, "checkedOn": "2026-12-11", "note
 let MENU=DEFAULT_MENU,favs=[],menuRun={},menuCfg={},mcp=null,owner=false;
 const FAV="★お気に入り";
 const validMenu_=v=>v&&Array.isArray(v.shops)&&v.shops.length&&v.shops.every(x=>x&&typeof x.name==="string"&&Array.isArray(x.items));
-const shopItems=c=>c===FAV?favs.map(f=>[f.name,f.price,f.est,f.shop]):((MENU.shops.find(x=>x.name===c)||{items:[]}).items.map(it=>[String(it[0]),Number(it[1])||0,it[2]?1:0,c]));
+const shopItems=c=>c===FAV?favs.filter(f=>f.shop!=="おねがい").map(f=>[f.name,f.price,f.est,f.shop]):((MENU.shops.find(x=>x.name===c)||{items:[]}).items.map(it=>[String(it[0]),Number(it[1])||0,it[2]?1:0,c]));
 const TYPES={kudasai:["おねがいっ！","無償でおねがい"],joken:["おねがいっ！(条件付き)","相手の条件しだい"],warikan:["割り勘","半分ずつ払う"],kanedasu:["金は出す！","全額こっち持ち"],orei:["お礼する","お礼を自分で決める"]};
 const OREI_P=["ランチおごる","ジュースおごる","カフェでおごる","飲みに連れてく","お菓子あげる","今度こっちが手伝う","おすすめの物をプレゼント"];
 const ST=["sent","accepted","bought","done"],STL=["送信","受付","購入","受取"];
@@ -183,7 +183,7 @@ const PRESETS=["今度ジュース1本おごって","次のおつかいはそっ
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 const yen=n=>"¥"+Math.round(Number(n)||0).toLocaleString("ja-JP");
-let db=null,user=null,me=null,view="home",homeTab="in",cat="ファミリーマート";
+let db=null,user=null,me=null,view="home",homeTab="in",cat="スーパー";
 let codesOf={},followers=new Set(),myName="",myCode="",fbApp=null,auth=null,follows={},people={},orders=new Map(),names={},seenIn=new Set(),firstIn=true,unread=0;
 let draft={to:null,type:"kanedasu",cart:{},custom:[],note:"",place:"",when:""};
 try{const d=JSON.parse(localStorage.getItem("otsukai-draft")||"null");if(d&&d.cart)draft=Object.assign(draft,d);for(const k in draft.cart)if(typeof draft.cart[k]!=="object")delete draft.cart[k]}catch(e){}
@@ -533,7 +533,7 @@ function rOrder(){
  if(mode==="work")return rOrderWork();
  const ms=mutuals();resolve(ms);
  if(draft.to&&!ms.includes(draft.to))draft.to=null;
- const cats=[FAV].concat(MENU.shops.map(x=>x.name));if(!cats.includes(cat))cat=cats[1];const items=shopItems(cat);
+ const sh=MENU.shops.map(x=>x.name).filter(n=>n!=="おねがい"),cats=sh.filter(n=>n==="スーパー").concat([FAV],sh.filter(n=>n!=="スーパー"));if(!cats.includes(cat))cat=cats[0];const items=shopItems(cat);
  const busy=menuRun.requestedAt&&!(menuRun.finishedAt>menuRun.requestedAt)&&Date.now()-menuRun.requestedAt<20*60e3;
  const upd=new Date(MENU.updatedAt||0);
  const sx=($("#v-order .cats")||{}).scrollLeft||0,fx=($("#v-order .friends")||{}).scrollLeft||0;
