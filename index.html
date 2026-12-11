@@ -586,7 +586,7 @@ async function setStatus(id,status,extra){
  try{await db.doc("orders/"+id).update(Object.assign({status,updatedAt:Date.now()},extra||{}))}catch(e){toast("更新できませんでした")}
 }
 function buySheet(id){
- const o=orders.get(id);openSheet(`<h2 style="margin-top:0">買えた！合計はいくら？</h2><p class="note">${esc((TYPES[o.type]||[""])[0])}：${o.type==="joken"?"交換条件つきなので精算はありません。":o.type==="kudasai"?"おごりなので精算はありません。":o.type==="warikan"?"半分を相手に請求します。":"全額を相手に請求します。"}</p>
+ const o=orders.get(id);openSheet(`<h2 style="margin-top:0">買えた！合計はいくら？</h2><p class="note">${esc((TYPES[o.type]||[""])[0])}：${o.type==="joken"?"交換条件つきなので精算はありません。":o.type==="orei"?"お礼と交換なので精算はありません。":o.type==="kudasai"?"おごりなので精算はありません。":o.type==="warikan"?"半分を相手に請求します。":"全額を相手に請求します。"}</p>
  <form id="buyF"><label class="f" for="tot">実際の合計（円）</label><input id="tot" type="number" inputmode="numeric" min="0" value="${Number(o.est)||0}" required>
  <div class="acts" style="padding:14px 0 0"><button class="btn main">購入済みにする</button><button type="button" class="btn" data-close>やめる</button></div></form>`);
  $("#buyF").onsubmit=e=>{e.preventDefault();const t=Math.max(0,Math.round(Number($("#tot").value)||0));closeSheet();setStatus(id,"bought",{total:t})};
