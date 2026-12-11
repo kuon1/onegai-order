@@ -485,12 +485,12 @@ function kindStats(){const st={xp:0,tasks:0,shop:0,work:0,free:0,thxGot:0,thxSen
  st.lv=lv;st.cur=rest;st.need=need;st.title=TITLES.filter(t=>t[0]<=lv).pop()[1];st.next=TITLES.find(t=>t[0]>lv)||null;st.best=Math.max(0,...Object.values(st.per));return st}
 const BADGES=[["🌱","はじめての親切","おねがいを1回こなす",s=>s.tasks>=1],["🛍️","おつかい名人","お買いものを10回",s=>s.shop>=10],["💼","仕事人","作業依頼を5回",s=>s.work>=5],["🎁","太っ腹","「くださいっ！」に5回応える",s=>s.free>=5],["💌","感謝コレクター","感謝を10回もらう",s=>s.thxGot>=10],["🙏","感謝上手","感謝を10回送る",s=>s.thxSent>=10],["🤝","頼れる相棒","同じ人を10回助ける",s=>s.best>=10],["🌈","みんなの味方","5人以上を助ける",s=>s.people.size>=5],["☀️","一日一善","一日一善を達成する",s=>s.zenDays>=1],["🔥","三日坊主卒業","一日一善を3日連続",s=>s.zenBest>=3],["🌟","一日一善の鑑","一日一善を7日連続",s=>s.zenBest>=7],["📅","善行30日","一日一善を合計30日",s=>s.zenDays>=30]];
 const RESEARCH=[
- ["幸福感が上がる","27件の研究・約4,000人を統合したメタ分析で、親切な行動をすると本人の幸福感が上がることが確認されました（効果は小〜中程度）。","Curry ほか（2018）Journal of Experimental Social Psychology","https://ox.ac.uk/node/512686"],
- ["数えるだけでも幸せに","日本の大学生を対象にした研究で、自分がした親切を1週間数えるだけで幸福感が高まりました。このレベル表示も、あなたの親切を数える仕組みです。","大竹恵子ほか（2006）Journal of Happiness Studies","https://link.springer.com/doi/10.1007/s10902-005-3650-z"],
- ["人のためのお金は満足度が高い","自分のためより他人のためにお金を使った人のほうが、その日の幸福感が高くなりました（2022年の追試でも確認）。","Dunn・Aknin・Norton（2008）Science","https://pmc.ncbi.nlm.nih.gov/articles/PMC9451075/"],
- ["ストレスから体を守る","846人を追跡した研究で、買い物・送迎・家事などで人を手伝っていた人は、ストレスが多くても死亡リスクの上昇が見られませんでした。","Poulin ほか（2013）American Journal of Public Health","https://pubmed.ncbi.nlm.nih.gov/23327269/"],
- ["職場でも親切は広がる","スペインの職場で111人が4週間参加した実験で、親切をした人も受けた人も幸福感が上がり、受けた人はほかの人へ親切を広げました。","Chancellor ほか（2018）Emotion","https://pubmed.ncbi.nlm.nih.gov/28581323/"],
- ["思っている以上に喜ばれている","親切をする側は相手の喜びを低く見積もりがち。実際の相手はもっと喜んでいて、その後ほかの人にも親切にしやすくなりました。","Kumar・Epley（2022）Journal of Experimental Psychology: General","https://pubmed.ncbi.nlm.nih.gov/35980709/"]];
+ ["幸福感が上がる","27件の研究・約4,000人を統合したメタ分析で、親切な行動をすると本人の幸福感が上がることが確認されました（効果は小〜中程度）。",[["Curry ほか（2018）Journal of Experimental Social Psychology（論文情報）","https://research.tilburguniversity.edu/en/publications/happy-to-help-a-systematic-review-and-meta-analysis-of-the-effect/"],["オックスフォード大学の発表（英語）","https://ox.ac.uk/node/512686"]]],
+ ["数えるだけでも幸せに","日本の大学生を対象にした研究で、自分がした親切を1週間数えるだけで幸福感が高まりました。このレベル表示も、あなたの親切を数える仕組みです。",[["大竹恵子ほか（2006）Journal of Happiness Studies","https://link.springer.com/doi/10.1007/s10902-005-3650-z"]]],
+ ["人のためのお金は満足度が高い","自分のためより他人のためにお金を使った人のほうが、その日の幸福感が高くなりました（2022年の追試でも確認）。",[["Dunn・Aknin・Norton（2008）Science","https://doi.org/10.1126/science.1150952"],["2022年の追試（PLOS ONE）","https://pmc.ncbi.nlm.nih.gov/articles/PMC9451075/"]]],
+ ["ストレスから体を守る","846人を追跡した研究で、買い物・送迎・家事などで人を手伝っていた人は、ストレスが多くても死亡リスクの上昇が見られませんでした。",[["Poulin ほか（2013）American Journal of Public Health","https://pubmed.ncbi.nlm.nih.gov/23327269/"]]],
+ ["職場でも親切は広がる","スペインの職場で111人が4週間参加した実験で、親切をした人も受けた人も幸福感が上がり、受けた人はほかの人へ親切を広げました。",[["Chancellor ほか（2018）Emotion","https://pubmed.ncbi.nlm.nih.gov/28581323/"]]],
+ ["思っている以上に喜ばれている","親切をする側は相手の喜びを低く見積もりがち。実際の相手はもっと喜んでいて、その後ほかの人にも親切にしやすくなりました。",[["Kumar・Epley（2022）Journal of Experimental Psychology: General","https://pubmed.ncbi.nlm.nih.gov/35980709/"]]]];
 function kindCard(){const k=kindStats();
  return `<div class="kc"><div class="lv">親切心 Lv.${k.lv}</div><div class="tt">${esc(k.title)}</div><div class="bar"><i style="width:${Math.round(k.cur/k.need*100)}%"></i></div>
  <small>次のレベルまで あと${k.need-k.cur}pt${k.next?`・Lv.${k.next[0]}で「${esc(k.next[1])}」`:""}</small>${zenBox()}
@@ -501,7 +501,8 @@ function kindSheet(){const k=kindStats();
  <p class="note">ポイント：おねがいを完了 +${XPR.task}／作業依頼 +${XPR.work}／「くださいっ！」に応える +${XPR.free}／感謝をもらう +${XPR.thx}／感謝を送る +${XPR.sent}／一日一善 +${XPR.zen}（1日1回）</p>
  <h2>バッジ</h2><div class="bdg">${BADGES.map(([e,n,d,f])=>`<div class="${f(k)?"":"off"}"><b>${e} ${esc(n)}</b>${esc(d)}</div>`).join("")}</div>
  <h2>称号</h2><ul class="titles">${TITLES.map(([l,t])=>`<li class="${l<=k.lv?"":"off"}"><span>${l<=k.lv?"🏅":"🔒"} ${esc(t)}</span><span>Lv.${l}</span></li>`).join("")}</ul>
- <h2>親切をするとどうなる？（研究より）</h2>${RESEARCH.map(([h,b,c,u])=>`<div class="res"><b>${esc(h)}</b><p>${esc(b)}</p><a href="${esc(u)}" target="_blank" rel="noopener">${esc(c)}</a></div>`).join("")}
+ <h2>親切をするとどうなる？（研究より）</h2><p class="note">ここで紹介する研究データは、2026年12月時点（この機能を作った時点）の情報です。リンク先は移動・削除されて、開けなくなっている可能性があります。</p>
+ ${RESEARCH.map(([h,b,L])=>{const ls=(L||[]).filter(x=>/^https:\/\//.test(x[1]));return `<div class="res"><b>${esc(h)}</b><p>${esc(b)}</p>${ls.length?ls.map(([c,u])=>`<div><a href="${esc(u)}" target="_blank" rel="noopener">${esc(c)}</a></div>`).join(""):'<p class="note">出典のリンク先が見つからないため、ソース不明です。参考程度にご覧ください。</p>'}</div>`}).join("")}
  <p class="note">効果の大きさは研究によって差があり、無理をすると逆効果になることもあります。できる範囲の親切で十分です。</p>
  <div class="acts" style="padding:8px 0 0"><button class="btn main" data-close>閉じる</button></div>`)}
 let ldIn=false,ldOut=false;
