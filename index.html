@@ -118,6 +118,9 @@ details.note a{color:inherit;overflow-wrap:anywhere}details.note summary{cursor:
 .bdg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.bdg div{border:2px solid var(--line);border-radius:12px;padding:8px;font-size:13px}.bdg div b{display:block;font-size:14px}.bdg .off{opacity:.45}
 .res{border-top:1px dashed var(--line);padding:10px 0}.res b{display:block}.res p{margin:4px 0}.res a{font-size:13px;color:var(--blue);overflow-wrap:anywhere}
 .titles{list-style:none;padding:0;margin:0;font-size:14px}.titles li{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line)}.titles .off{color:var(--mut)}
+.zen{display:flex;align-items:center;gap:10px;background:#fff;border-radius:12px;padding:8px 10px;margin-top:10px}
+.zen .ic{font-size:26px}.zen b{display:block;font-size:15px}.zen small{display:block}
+.wk{display:flex;gap:4px;margin-top:6px}.wk span{flex:1;text-align:center;font-size:11px;color:#5b5242}.wk i{display:block;height:22px;border-radius:6px;background:#f1e6c8;margin-bottom:2px;font-style:normal;line-height:22px;font-size:13px}.wk i.on{background:#ff5c8a;color:#fff}
 .add2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
 .code{font-size:28px;font-weight:800;letter-spacing:.12em;font-variant-numeric:tabular-nums}
 .add{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:6px;margin-top:10px}
@@ -427,7 +430,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)r
  if(b.dataset.pp!=null){const v=Number(b.dataset.pp);wUpdate(id,{progress:v,mood:o.mood||"ok"},{p:v,mood:o.mood||"ok",text:""});return}
  if(b.dataset.mood){wUpdate(id,{mood:b.dataset.mood},{p:Number(o.progress)||0,mood:b.dataset.mood,text:""});return}
  if(b.dataset.rep){repSheet(id);return}
- if(b.dataset.wdone){wUpdate(id,{status:"bought",progress:100,mood:"ok",total:o.type==="kanedasu"?(Number(o.est)||0):0},{p:100,mood:"ok",text:"完了しました！"});toast("完了報告を送りました");return}
+ if(b.dataset.wdone){wUpdate(id,{status:"bought",progress:100,mood:"ok",total:o.type==="kanedasu"?(Number(o.est)||0):0},{p:100,mood:"ok",text:"完了しました！"});toast("完了報告を送りました");zenDone(id);return}
  if(b.dataset.ping){b.disabled=true;wUpdate(id,{pingAt:Date.now()},{kind:"ping",text:"進捗どう？"});toast("進捗確認を送りました");return}
  if(b.dataset.react){wUpdate(id,{},{kind:"react",text:b.dataset.react});toast("送りました");return}
  if(b.dataset.redo){redoSheet(id);return}
@@ -450,9 +453,26 @@ function thanksSheet(id,complete){const o=orders.get(id);if(!o)return;let st=0;
   closeSheet();$("#sheet").onclick=null;orders.set(id,Object.assign({},o,{thanks},complete?{status:"done"}:{}));render();
   if(complete)await setStatus(id,"done",{thanks});else{try{await db.doc("orders/"+id).update({thanks,updatedAt:Date.now()})}catch(err){orders.set(id,o);render();return toast("送れませんでした")}}
   toast("💌 感謝を送りました")}}
+/* ---------- 一日一善 ---------- */
+const dkey=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const zkey=()=>"onegai-zen-"+me;
+function zenLocal(){try{return JSON.parse(localStorage.getItem(zkey())||"[]")}catch(e){return[]}}
+function zenDays(){const s=new Set(zenLocal());for(const o of orders.values())if(o.to===me&&o.boughtAt&&["bought","done"].includes(o.status))s.add(dkey(o.boughtAt));return s}
+function zenStreak(zd){let n=0,t=new Date();t.setHours(12,0,0,0);if(!zd.has(dkey(t)))t.setDate(t.getDate()-1);while(zd.has(dkey(t))){n++;t.setDate(t.getDate()-1)}return n}
+function zenBest(zd){const a=[...zd].sort();let best=0,run=0,prev=null;for(const k of a){const t=new Date(k+"T12:00:00").getTime();run=prev&&Math.round((t-prev)/864e5)===1?run+1:1;best=Math.max(best,run);prev=t}return best}
+function zenBox(){const zd=zenDays(),today=zd.has(dkey(Date.now())),st=zenStreak(zd),todo=myTasks().length,W="日月火水木金土";
+ const days=[...Array(7)].map((_,i)=>{const t=new Date();t.setDate(t.getDate()-6+i);return t});
+ return `<div class="zen"><span class="ic">${today?"☀️":"🌱"}</span><div style="flex:1;min-width:0"><b>${today?"今日の一日一善 達成！":"今日の一日一善 まだ"}</b><small>${st>1?`🔥${st}日連続・`:""}${today?"また明日も":todo?`引き受け中のおねがいが${todo}件あります`:"届いたおねがいを1つこなすと達成"}</small>
+ <div class="wk">${days.map(t=>`<span><i class="${zd.has(dkey(t))?"on":""}">${zd.has(dkey(t))?"✓":""}</i>${W[t.getDay()]}</span>`).join("")}</div></div></div>`}
+function zenDone(id){if(!me)return;const k=dkey(Date.now()),before=zenDays(),first=!before.has(k);
+ const l=zenLocal();if(!l.includes(k)){l.push(k);try{localStorage.setItem(zkey(),JSON.stringify(l.slice(-400)))}catch(e){}}
+ db.doc("orders/"+id).update({boughtAt:Date.now()}).catch(()=>{});
+ if(!first)return;const st=zenStreak(zenDays());
+ {if(!$("#sheet").hidden)return toast("☀️ 一日一善 達成！");
+  openSheet(`<div style="text-align:center"><div style="font-size:72px;line-height:1.1">☀️</div><h2 style="margin:8px 0 4px">一日一善 達成！</h2><p style="font-size:18px;font-weight:800;margin:4px 0">${st>1?st+"日連続です":"今日もいいことをしました"}</p><p class="note">親切心 +${XPR.zen}pt。小さな親切でも、続けるほど自分の幸福感にもつながります。</p><div class="acts" style="justify-content:center"><button class="btn main" data-close>うれしい！</button></div></div>`)}}
 /* ---------- 親切心レベル ---------- */
 const TITLES=[[1,"親切のたまご"],[2,"はじめの一歩"],[3,"ちょっとした助っ人"],[5,"頼れるご近所さん"],[7,"気がきく人"],[10,"みんなの味方"],[13,"縁の下の力持ち"],[16,"親切の達人"],[20,"やさしさマイスター"],[25,"親切の伝道師"],[30,"歩くやさしさ"],[40,"伝説のお人好し"],[50,"親切心の化身"]];
-const XPR={task:10,work:5,free:5,thx:5,sent:2};
+const XPR={task:10,work:5,free:5,thx:5,sent:2,zen:5};
 function kindStats(){const st={xp:0,tasks:0,shop:0,work:0,free:0,thxGot:0,thxSent:0,people:new Set(),per:{}};
  for(const o of orders.values()){
   if(o.to===me&&["bought","done"].includes(o.status)){st.tasks++;st.xp+=XPR.task;st.people.add(o.from);st.per[o.from]=(st.per[o.from]||0)+1;
@@ -460,9 +480,10 @@ function kindStats(){const st={xp:0,tasks:0,shop:0,work:0,free:0,thxGot:0,thxSen
    if(o.type==="kudasai"){st.free++;st.xp+=XPR.free}
    if(hasThx(o)){st.thxGot++;st.xp+=XPR.thx}}
   if(o.from===me&&hasThx(o)){st.thxSent++;st.xp+=XPR.sent}}
+ const zd=zenDays();st.zenDays=zd.size;st.xp+=XPR.zen*zd.size;st.zenBest=zenBest(zd);
  let lv=1,rest=st.xp,need=20;while(rest>=need){rest-=need;lv++;need=20+10*(lv-1)}
  st.lv=lv;st.cur=rest;st.need=need;st.title=TITLES.filter(t=>t[0]<=lv).pop()[1];st.next=TITLES.find(t=>t[0]>lv)||null;st.best=Math.max(0,...Object.values(st.per));return st}
-const BADGES=[["🌱","はじめての親切","おねがいを1回こなす",s=>s.tasks>=1],["🛍️","おつかい名人","お買いものを10回",s=>s.shop>=10],["💼","仕事人","作業依頼を5回",s=>s.work>=5],["🎁","太っ腹","「くださいっ！」に5回応える",s=>s.free>=5],["💌","感謝コレクター","感謝を10回もらう",s=>s.thxGot>=10],["🙏","感謝上手","感謝を10回送る",s=>s.thxSent>=10],["🤝","頼れる相棒","同じ人を10回助ける",s=>s.best>=10],["🌈","みんなの味方","5人以上を助ける",s=>s.people.size>=5]];
+const BADGES=[["🌱","はじめての親切","おねがいを1回こなす",s=>s.tasks>=1],["🛍️","おつかい名人","お買いものを10回",s=>s.shop>=10],["💼","仕事人","作業依頼を5回",s=>s.work>=5],["🎁","太っ腹","「くださいっ！」に5回応える",s=>s.free>=5],["💌","感謝コレクター","感謝を10回もらう",s=>s.thxGot>=10],["🙏","感謝上手","感謝を10回送る",s=>s.thxSent>=10],["🤝","頼れる相棒","同じ人を10回助ける",s=>s.best>=10],["🌈","みんなの味方","5人以上を助ける",s=>s.people.size>=5],["☀️","一日一善","一日一善を達成する",s=>s.zenDays>=1],["🔥","三日坊主卒業","一日一善を3日連続",s=>s.zenBest>=3],["🌟","一日一善の鑑","一日一善を7日連続",s=>s.zenBest>=7],["📅","善行30日","一日一善を合計30日",s=>s.zenDays>=30]];
 const RESEARCH=[
  ["幸福感が上がる","27件の研究・約4,000人を統合したメタ分析で、親切な行動をすると本人の幸福感が上がることが確認されました（効果は小〜中程度）。","Curry ほか（2018）Journal of Experimental Social Psychology","https://ox.ac.uk/node/512686"],
  ["数えるだけでも幸せに","日本の大学生を対象にした研究で、自分がした親切を1週間数えるだけで幸福感が高まりました。このレベル表示も、あなたの親切を数える仕組みです。","大竹恵子ほか（2006）Journal of Happiness Studies","https://link.springer.com/doi/10.1007/s10902-005-3650-z"],
@@ -472,12 +493,12 @@ const RESEARCH=[
  ["思っている以上に喜ばれている","親切をする側は相手の喜びを低く見積もりがち。実際の相手はもっと喜んでいて、その後ほかの人にも親切にしやすくなりました。","Kumar・Epley（2022）Journal of Experimental Psychology: General","https://pubmed.ncbi.nlm.nih.gov/35980709/"]];
 function kindCard(){const k=kindStats();
  return `<div class="kc"><div class="lv">親切心 Lv.${k.lv}</div><div class="tt">${esc(k.title)}</div><div class="bar"><i style="width:${Math.round(k.cur/k.need*100)}%"></i></div>
- <small>次のレベルまで あと${k.need-k.cur}pt${k.next?`・Lv.${k.next[0]}で「${esc(k.next[1])}」`:""}</small>
+ <small>次のレベルまで あと${k.need-k.cur}pt${k.next?`・Lv.${k.next[0]}で「${esc(k.next[1])}」`:""}</small>${zenBox()}
  <div class="acts" style="padding:10px 0 0"><button class="btn" data-kind="1">称号と親切のメリット</button></div></div>`}
 function kindSheet(){const k=kindStats();
  openSheet(`<h2 style="margin-top:0">親切心 Lv.${k.lv}「${esc(k.title)}」</h2>
  <div class="sum"><div>こなしたおねがい<b>${k.tasks}回</b></div><div>もらった感謝<b>${k.thxGot}回</b></div></div>
- <p class="note">ポイント：おねがいを完了 +${XPR.task}／作業依頼 +${XPR.work}／「くださいっ！」に応える +${XPR.free}／感謝をもらう +${XPR.thx}／感謝を送る +${XPR.sent}</p>
+ <p class="note">ポイント：おねがいを完了 +${XPR.task}／作業依頼 +${XPR.work}／「くださいっ！」に応える +${XPR.free}／感謝をもらう +${XPR.thx}／感謝を送る +${XPR.sent}／一日一善 +${XPR.zen}（1日1回）</p>
  <h2>バッジ</h2><div class="bdg">${BADGES.map(([e,n,d,f])=>`<div class="${f(k)?"":"off"}"><b>${e} ${esc(n)}</b>${esc(d)}</div>`).join("")}</div>
  <h2>称号</h2><ul class="titles">${TITLES.map(([l,t])=>`<li class="${l<=k.lv?"":"off"}"><span>${l<=k.lv?"🏅":"🔒"} ${esc(t)}</span><span>Lv.${l}</span></li>`).join("")}</ul>
  <h2>親切をするとどうなる？（研究より）</h2>${RESEARCH.map(([h,b,c,u])=>`<div class="res"><b>${esc(h)}</b><p>${esc(b)}</p><a href="${esc(u)}" target="_blank" rel="noopener">${esc(c)}</a></div>`).join("")}
@@ -552,6 +573,7 @@ function rSettle(){
 /* ---------- actions ---------- */
 async function setStatus(id,status,extra){
  const o=orders.get(id);if(!o)return;
+ if(status==="bought"&&o.to===me)zenDone(id);
  try{await db.doc("orders/"+id).update(Object.assign({status,updatedAt:Date.now()},extra||{}))}catch(e){toast("更新できませんでした")}
 }
 function buySheet(id){
