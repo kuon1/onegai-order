@@ -501,7 +501,7 @@ function kindSheet(){const k=kindStats();
  <p class="note">ポイント：おねがいを完了 +${XPR.task}／作業依頼 +${XPR.work}／「くださいっ！」に応える +${XPR.free}／感謝をもらう +${XPR.thx}／感謝を送る +${XPR.sent}／一日一善 +${XPR.zen}（1日1回）</p>
  <h2>バッジ</h2><div class="bdg">${BADGES.map(([e,n,d,f])=>`<div class="${f(k)?"":"off"}"><b>${e} ${esc(n)}</b>${esc(d)}</div>`).join("")}</div>
  <h2>称号</h2><ul class="titles">${TITLES.map(([l,t])=>`<li class="${l<=k.lv?"":"off"}"><span>${l<=k.lv?"🏅":"🔒"} ${esc(t)}</span><span>Lv.${l}</span></li>`).join("")}</ul>
- <h2>親切をするとどうなる？（研究より）</h2><p class="note">ここで紹介する研究データは、2026年12月時点（この機能を作った時点）の情報です。リンク先は移動・削除されて、開けなくなっている可能性があります。</p>
+ <h2>親切をするとどうなる？（研究より）</h2><p class="note">ここで紹介する研究データは、2026年12月時点（確認できた最終更新時点）の情報です。リンク先は移動・削除されて、開けなくなっている可能性があります。</p>
  ${RESEARCH.map(([h,b,L])=>{const ls=(L||[]).filter(x=>/^https:\/\//.test(x[1]));return `<div class="res"><b>${esc(h)}</b><p>${esc(b)}</p>${ls.length?ls.map(([c,u])=>`<div><a href="${esc(u)}" target="_blank" rel="noopener">${esc(c)}</a></div>`).join(""):'<p class="note">出典のリンク先が見つからないため、ソース不明です。参考程度にご覧ください。</p>'}</div>`}).join("")}
  <p class="note">効果の大きさは研究によって差があり、無理をすると逆効果になることもあります。できる範囲の親切で十分です。</p>
  <div class="acts" style="padding:8px 0 0"><button class="btn main" data-close>閉じる</button></div>`)}
