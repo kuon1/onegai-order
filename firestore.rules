@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function followsOf(u) { return get(/databases/$(database)/documents/follows/$(u)).data.ids; }
+    function isMutual(a, b) {
+      return exists(/databases/$(database)/documents/follows/$(a))
+        && exists(/databases/$(database)/documents/follows/$(b))
+        && b in followsOf(a) && a in followsOf(b);
+    }
+
+    // プロフィール（名前・フレンドコード）
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create, update: if me() == uid
+        && request.resource.data.keys().hasOnly(['name', 'code', 'createdAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 20;
+      // お気に入りなど本人だけのデータ
+      match /private/{doc} {
+        allow read, write: if me() == uid;
+      }
+    }
+
+    // フレンドコード → uid（一覧は取れない・上書き不可）
+    match /codes/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == me();
+    }
+
+    // フォロー：本人と、フォローされている相手だけが読める
+    match /follows/{uid} {
+      allow read: if signedIn() && (me() == uid || me() in resource.data.ids);
+      allow write: if me() == uid
+        && request.resource.data.ids is list
+        && request.resource.data.ids.size() <= 500;
+    }
+
+    // 注文：頼んだ人と頼まれた人だけ
+    match /orders/{id} {
+      allow read: if signedIn() && (resource.data.from == me() || resource.data.to == me());
+      allow create: if signedIn()
+        && request.resource.data.from == me()
+        && request.resource.data.to is string
+        && request.resource.data.status == 'sent'
+        && request.resource.data.type in ['kudasai', 'joken', 'warikan', 'kanedasu']
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 50
+        && isMutual(me(), request.resource.data.to);
+      allow update: if signedIn()
+        && (resource.data.from == me() || resource.data.to == me())
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'updatedAt', 'total', 'cond', 'condRejected', 'lastCond', 'agreedAt', 'condDone']);
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>おねがいオーダー</title>
+<meta name="claude:search" content="おねがいオーダーは、フレンドコードで相互フォローした友だち同士で、おつかいやお願いを注文し合えるモバイルオーダー風アプリ。ファミリーマート・セブン-イレブン・ローソン・スーパー・ドン・キホーテ・ダイソー・Seriaのメニューから品物を選んでカートに入れ（よく買う物はお気に入り登録）、「くださいっ！」「くださいっ！(条件付き)」「割り勘」「金は出す！」から選んで送信します。条件付きでは受け取った相手が交換条件を出し、頼んだ側がOKすると成立します。届いた注文は受付・購入・受け取りまで注文番号つきのチケットで進み、精算タブで貸し借りが分かります。黄色い注文票のような見た目です。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 友だちに気軽に頼む、明るく元気なモバイルオーダー
+   IDEA: レジで受け取る注文番号つきの感熱レシート／呼び出し札
+   PICTURE: 大きな注文番号とミシン目のあるチケット、進み具合のスタンプ列
+   COLOUR and TYPE: マスタードイエロー地、墨色、トマト赤のアクセント／M PLUS Rounded 1c
+   LAYOUT: スマホ1カラム、上に黄色の帯、下にタブバー、カートは下に張り付く */
+:root{color-scheme:light dark;--bg:light-dark(#fff7d6,#17140c);--band:light-dark(#ffcf2e,#3a2f08);--card:light-dark(#fff,#221e14);--ink:light-dark(#1d1a12,#f6efd8);--mut:light-dark(#6b6352,#b8ad90);--line:light-dark(#e6dcbc,#3c3524);--red:#ff4b2b;--pink:light-dark(#ff5c8a,#ff7aa0);--blue:light-dark(#2a6df4,#6a9bff);--ok:light-dark(#1d1a12,#f6efd8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "M PLUS Rounded 1c","Hiragino Maru Gothic ProN",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;min-height:44px;border-radius:14px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+header{background:var(--band);padding:18px max(5vw,16px) 22px;border-bottom:3px dashed var(--ink)}
+header h1{margin:0;font-size:30px;line-height:1.05;font-weight:800}
+header p{margin:6px 0 0;font-size:14px;color:var(--ink);opacity:.8}
+main{max-width:640px;margin:0 auto;padding:16px max(4vw,14px)}
+h2{font-size:22px;margin:22px 0 10px;font-weight:800}
+.note{font-size:13px;color:var(--mut)}
+.banner{background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:14px;margin:10px 0}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:2px solid var(--ink);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs button{border-radius:0;padding:8px 2px;font-size:13px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative;color:var(--mut)}
+nav.tabs button[aria-current=page]{color:var(--ink);background:var(--band)}
+nav.tabs svg{width:24px;height:24px}
+.badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:12px;border-radius:99px;padding:0 6px;line-height:18px}
+.seg{display:flex;gap:6px;background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:4px}
+.seg button{flex:1;font-weight:800}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+/* ticket */
+.tk{background:var(--card);border-radius:18px;margin:14px 0;box-shadow:0 2px 0 var(--ink),0 0 0 2px var(--ink);overflow:hidden}
+.tk-top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:14px 16px 10px}
+.no{font-weight:800;font-size:40px;line-height:1;font-variant-numeric:tabular-nums}
+.no small{display:block;font-size:12px;color:var(--mut);font-weight:500}
+.who{flex:1;font-size:14px}.who b{font-size:17px}
+.type{display:inline-block;font-weight:800;font-size:14px;padding:3px 10px;border-radius:99px;white-space:nowrap;color:#fff}
+.t-kudasai{background:var(--pink)}.t-warikan{background:var(--blue)}.t-kanedasu{background:#1d1a12;color:#ffcf2e}.t-joken{background:var(--card);color:var(--pink);box-shadow:inset 0 0 0 2px var(--pink)}
+.cond{margin:0 16px 12px;padding:10px 12px;border-radius:12px;border:2px dashed var(--pink);overflow-wrap:anywhere}.cond b{display:block;font-size:13px;color:var(--pink)}.cond small{display:block;color:var(--mut);font-size:13px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.presets button{border:1.5px solid var(--line);background:var(--card);padding:0 12px;font-size:14px}
+.perf{border-top:2px dashed var(--line);margin:0 12px}
+.items{list-style:none;margin:0;padding:10px 16px}
+.items li{display:flex;gap:8px;justify-content:space-between;padding:3px 0;font-size:15px}
+.items li span:last-child{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mut)}
+.meta{padding:0 16px 8px;font-size:14px;color:var(--mut)}.meta div{overflow-wrap:anywhere}
+.steps{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:4px;padding:6px 16px 12px}
+.steps span{text-align:center;font-size:12px;padding:5px 0;border-radius:8px;border:1.5px solid var(--line);color:var(--mut)}
+.steps span.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:800}
+.steps.x span{text-decoration:line-through}
+.acts{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 16px}
+.btn{font-weight:800;padding:0 18px;border:2px solid var(--ink);background:var(--card)}
+.btn.main{background:var(--red);border-color:var(--red);color:#fff}
+.btn.dark{background:var(--ink);color:var(--bg)}
+.btn:disabled{opacity:.4;cursor:default}
+.pay{margin:0 16px 12px;padding:10px 12px;border-radius:12px;background:var(--band);font-weight:800;display:flex;justify-content:space-between;gap:8px}
+.empty{text-align:center;padding:40px 10px;color:var(--mut)}
+.empty svg{width:120px;height:120px;display:block;margin:0 auto 8px}
+/* order */
+.friends{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 8px}
+.chip{flex:none;padding:0 16px;border:2px solid var(--ink);background:var(--card);font-weight:800}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.types{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.types button{border:2px solid var(--ink);background:var(--card);padding:10px 6px;font-weight:800;font-size:16px;line-height:1.2}
+.types button small{display:block;font-weight:500;font-size:12px;color:var(--mut);margin-top:4px}
+.types button[aria-pressed=true]{background:var(--band);box-shadow:0 3px 0 var(--ink);transform:translateY(-2px)}
+.cats{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px;position:sticky;top:0;background:var(--bg);z-index:2}
+.cats button{flex:none;padding:0 14px;font-weight:800;border:2px solid transparent}
+.cats button[aria-pressed=true]{border-color:var(--ink);background:var(--card)}
+.menu{display:grid;gap:8px}
+.mi{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:8px 8px 8px 14px;border:1.5px solid var(--line)}
+.mi .nm{flex:1;font-weight:800}.mi .nm small{display:block;font-weight:500;color:var(--mut);font-size:13px}
+.qty{display:flex;align-items:center;gap:4px}
+.qty button{width:44px;border:2px solid var(--ink);font-size:20px;font-weight:800;background:var(--card)}
+.qty b{width:26px;text-align:center;font-variant-numeric:tabular-nums}
+.mh{display:flex;align-items:center;justify-content:space-between;gap:8px}.mh h2{margin-bottom:4px}
+.star{width:40px;min-height:44px;font-size:22px;color:var(--red);flex:none;margin-left:-8px}
+details.note a{color:inherit;overflow-wrap:anywhere}details.note summary{cursor:pointer;min-height:32px}
+.add2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.code{font-size:28px;font-weight:800;letter-spacing:.12em;font-variant-numeric:tabular-nums}
+.add{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:6px;margin-top:10px}
+input,textarea{width:100%;min-height:44px;border:2px solid var(--ink);border-radius:12px;padding:8px 10px;background:var(--card);font-size:16px}
+textarea{min-height:70px;resize:vertical}
+label.f{display:block;font-size:14px;font-weight:800;margin:10px 0 4px}
+.cart{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom));padding:8px max(4vw,14px);z-index:4;pointer-events:none}
+.cart button{pointer-events:auto;width:100%;max-width:612px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;background:var(--red);color:#fff;font-weight:800;padding:0 18px;min-height:56px;border-radius:18px;box-shadow:0 4px 0 #a82a12}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:flex;align-items:flex-end;justify-content:center;z-index:9}
+.sheet>div{background:var(--bg);width:100%;max-width:640px;max-height:90vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px max(4vw,16px) calc(18px + env(safe-area-inset-bottom));border-top:3px solid var(--ink)}
+.row{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:8px 8px 8px 14px;margin:8px 0;border:1.5px solid var(--line)}
+.row .nm{flex:1;font-weight:800}.row .nm small{display:block;font-weight:500;color:var(--mut);font-size:13px}
+.av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#1d1a12;flex:none}
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sum div{background:var(--card);border-radius:14px;padding:12px;border:2px solid var(--ink)}
+.sum b{display:block;font-size:clamp(24px,7vw,34px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:16px;font-weight:800;z-index:20;max-width:92vw}
+@media(prefers-reduced-motion:no-preference){.tk.new{animation:pop .5s ease}@keyframes pop{0%{transform:translateY(-12px) rotate(-1deg);opacity:0}100%{transform:none;opacity:1}}}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header><h1>おねがいオーダー</h1><p>相互フォローの友だちに、おつかい・お願いを注文しよう</p></header>
+<main>
+<div id="status" class="banner">読み込み中…</div>
+<section id="v-home"></section>
+<section id="v-order" hidden></section>
+<section id="v-friends" hidden><div id="mecard"></div><h2>フレンドコードで追加</h2><form class="add2" id="codeF"><input id="q" placeholder="例：K7QX2M" aria-label="相手のフレンドコード" autocomplete="off" autocapitalize="characters" maxlength="12"><button class="btn dark">さがす</button></form><div id="hits"></div><div id="flist"></div></section>
+<section id="v-setup" hidden></section>
+<section id="v-settle" hidden></section>
+</main>
+<div class="cart" id="cart" hidden><button id="cartBtn"></button></div>
+<nav class="tabs" aria-label="メニュー">
+<button data-v="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h14v18l-2.3-1.6L14.3 21 12 19.4 9.7 21l-2.4-1.6L5 21z"/><path d="M9 8h6M9 12h6"/></svg>注文票<span class="badge" id="bdg" hidden></span></button>
+<button data-v="order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>注文する</button>
+<button data-v="friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg>フレンド</button>
+<button data-v="settle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 7.5 12 12l3.5-4.5M8 12.5h8M8 15.5h8M12 12v6"/></svg>精算</button>
+</nav>
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script>
+/* ===== 設定：Firebase コンソールの「ウェブアプリ」の firebaseConfig をここに貼る =====
+   例) const FIREBASE_CONFIG = {apiKey:"...",authDomain:"xxx.firebaseapp.com",projectId:"xxx",appId:"..."};
+   null のままだと、最初の画面で設定を貼り付けて試せます（その端末だけに保存）。 */
+const FIREBASE_CONFIG = {apiKey:"AIzaSyDGAbIceSsnACfdEyPYrhJkuqnMMV_jj-Y",authDomain:"onegai-order.firebaseapp.com",projectId:"onegai-order",storageBucket:"onegai-order.firebasestorage.app",messagingSenderId:"70414762823",appId:"1:70414762823:web:9bd122874fb88c068f0262"};
+{
+const DEFAULT_MENU={"updatedAt": 1796982000000, "checkedOn": "2026-12-11", "note": "2026年12月11日にネット記事・公式情報で調べた税込の目安。「推定」は確かな価格が見つからず一般的な相場から置いた値。", "shops": [{"name": "ファミリーマート", "items": [["ファミチキ", 258, 0], ["手巻 シーチキン®マヨネーズ", 198, 0], ["ファミマカフェ ブレンド S", 158, 0], ["ファミマカフェ ブレンド LL", 340, 0], ["紅しゃけおにぎり", 210, 1], ["ミックスサンド", 360, 1], ["お茶 600ml", 160, 1], ["肉まん", 190, 1]]}, {"name": "セブン-イレブン", "items": [["手巻おにぎり ツナマヨネーズ", 197, 0], ["ななチキ", 251, 0], ["セブンカフェ ホットコーヒー R", 140, 0], ["金のビーフカレー", 430, 0], ["金のハンバーグ", 430, 0], ["ミックスサンド", 370, 1], ["お茶 600ml", 160, 1], ["アイスコーヒー R", 180, 1]]}, {"name": "ローソン", "items": [["からあげクン レギュラー", 288, 0], ["和風シーチキン®マヨネーズおにぎり", 184, 0], ["マチカフェ ホットコーヒー S", 160, 0], ["マチカフェ ホットコーヒー メガ", 360, 0], ["Lチキ", 230, 1], ["プレミアムロールケーキ", 230, 1], ["お茶 600ml", 160, 1], ["からあげクン レッド", 288, 0]]}, {"name": "スーパー", "items": [["牛乳 1L", 261, 0], ["卵 10個パック", 311, 0], ["食パン 1斤", 200, 1], ["米 5kg", 4300, 0], ["バナナ 1袋", 200, 1], ["豆腐 1丁", 90, 1], ["納豆 3パック", 110, 1], ["鶏むね肉 約500g", 450, 1], ["豚こま切れ 約300g", 500, 1], ["キャベツ 1玉", 250, 1], ["玉ねぎ 3個", 250, 1], ["もやし 1袋", 40, 1], ["カップ麺", 200, 1], ["お惣菜（揚げ物など）", 400, 1]]}, {"name": "ドン・キホーテ", "items": [["情熱価格 焼き芋 1本", 198, 0], ["情熱価格 さつま芋チップス", 215, 0], ["情熱価格 焼き芋のお酒 500ml", 1099, 0], ["焼き芋タルト", 300, 1], ["カップ麺（まとめ買い用1個）", 150, 1], ["お菓子・おつまみ", 200, 1]]}, {"name": "ダイソー", "items": [["ポリ袋", 110, 0], ["メラミンスポンジ", 110, 0], ["省スペース多機能まな板", 110, 0], ["味玉メーカー", 110, 1], ["伸縮つっぱり棒", 110, 1], ["電子レンジ調理器", 110, 1], ["ラウンドクッション", 330, 0], ["乾電池", 110, 1]]}, {"name": "Seria", "items": [["ボトル乾燥スタンド", 110, 0], ["マグネット チューブホルダー", 110, 1], ["蓋付き おかずカップ収納ケース", 110, 1], ["シアージェルネイル", 110, 0], ["ウォータープルーフマスカラ", 110, 0], ["フェリーチェ ランチポット", 110, 0]]}, {"name": "ドラッグストア", "items": [["絆創膏", 380, 1], ["目薬", 600, 1], ["ティッシュ 5箱", 300, 1], ["のど飴", 250, 1], ["マスク", 400, 1]]}, {"name": "おねがい", "items": [["傘を持ってきて", 0, 0], ["荷物を受け取って", 0, 0], ["ゴミ出し", 0, 0], ["朝起こして", 0, 0], ["席とっておいて", 0, 0]]}], "sources": ["https://www.family.co.jp/goods/friedfoods/0250795.html", "https://gourmet.watch.impress.co.jp/docs/news/2101688.html", "https://www.appbank.net/2026/02/09/casual-food/2925658.php", "https://www.lawson.co.jp/recommend/sale/detail/1514212_3677.html", "https://naze-m.hatenablog.com/entry/2026/12/01/000000_2", "https://jointmat.hatenablog.com/entry/2026/09/29/081806", "https://www.pricey.jp/web/articles/4006", "https://crossclublog.net/convenience-store-coffee-comparison/", "https://www.pref.okayama.jp/uploaded/life/1049125_10159095_misc.pdf", "https://www.pref.kumamoto.jp/uploaded/attachment/319428.pdf", "https://www.pricey.jp/web/articles/4938", "https://x.com/donki_donki/status/2107773230975234075", "https://tokubai.co.jp/news/articles/7365", "https://aumo.jp/articles/448930", "https://ichioshi.smt.docomo.ne.jp/articles/limited/10588", "https://ichioshi.smt.docomo.ne.jp/articles/limited/10663", "https://tokubai.co.jp/news/articles/5084"]};
+let MENU=DEFAULT_MENU,favs=[],menuRun={},menuCfg={},mcp=null,owner=false;
+const FAV="★お気に入り";
+const validMenu_=v=>v&&Array.isArray(v.shops)&&v.shops.length&&v.shops.every(x=>x&&typeof x.name==="string"&&Array.isArray(x.items));
+const shopItems=c=>c===FAV?favs.map(f=>[f.name,f.price,f.est,f.shop]):((MENU.shops.find(x=>x.name===c)||{items:[]}).items.map(it=>[String(it[0]),Number(it[1])||0,it[2]?1:0,c]));
+const TYPES={kudasai:["くださいっ！","おごってほしい"],joken:["くださいっ！(条件付き)","相手の条件しだい"],warikan:["割り勘","半分ずつ払う"],kanedasu:["金は出す！","全額こっち持ち"]};
+const ST=["sent","accepted","bought","done"],STL=["送信","受付","購入","受取"];
+const STJ=["sent","proposed","accepted","bought","done"],STLJ=["送信","条件","成立","購入","受取"];
+const free=o=>o.type==="kudasai"||o.type==="joken";
+const PRESETS=["今度ジュース1本おごって","次のおつかいはそっちが行く","宿題（課題）を手伝って","肩もみ5分","掃除当番を1回代わって"];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+const yen=n=>"¥"+Math.round(Number(n)||0).toLocaleString("ja-JP");
+let db=null,user=null,me=null,view="home",homeTab="in",cat="ファミリーマート";
+let codesOf={},followers=new Set(),myName="",myCode="",fbApp=null,auth=null,follows={},people={},orders=new Map(),names={},seenIn=new Set(),firstIn=true,unread=0;
+let draft={to:null,type:"kanedasu",cart:{},custom:[],note:"",place:"",when:""};
+try{const d=JSON.parse(localStorage.getItem("otsukai-draft")||"null");if(d&&d.cart)draft=Object.assign(draft,d);for(const k in draft.cart)if(typeof draft.cart[k]!=="object")delete draft.cart[k]}catch(e){}
+const saveDraft=()=>{try{localStorage.setItem("otsukai-draft",JSON.stringify(draft))}catch(e){}};
+const toast=t=>{const el=$("#toast");el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>el.hidden=true,2600)};
+const hue=id=>{let h=0;for(const c of String(id))h=(h*31+c.charCodeAt(0))%360;return h};
+const nm=id=>id===me?"あなた":(names[id]||"…");
+const av=id=>`<span class="av" style="background:hsl(${hue(id)} 85% 72%)">${esc((names[id]||"?").slice(0,1))}</span>`;
+async function resolve(ids){
+ const need=[...new Set(ids)].filter(i=>i&&!(i in names));if(!need.length||!db)return;
+ need.forEach(i=>names[i]="");
+ await Promise.all(need.map(async i=>{try{const d=await db.doc("users/"+i).get();const v=d.exists&&d.data();names[i]=(v&&typeof v.name==="string"&&v.name)||"名前なし";if(v&&v.code)codesOf[i]=String(v.code)}catch(e){names[i]="名前なし"}}));
+ render();
+}
+const myF=()=>follows[me]||[];
+const iFollow=id=>myF().includes(id);
+const followsMe=id=>followers.has(id);
+const mutual=id=>iFollow(id)&&followsMe(id);
+const mutuals=()=>myF().filter(followsMe);
+const ticketNo=id=>{let h=0;for(const c of id)h=(h*17+c.charCodeAt(0))%1000;return String(h).padStart(3,"0")};
+function owe(o){const t=Number(o.total)||0;return free(o)?0:o.type==="warikan"?Math.ceil(t/2):t}
+function cartItems(){
+ const out=[];for(const v of Object.values(draft.cart))if(v&&v.qty)out.push({shop:v.shop,name:v.name,price:v.price,qty:v.qty});
+ for(const x of draft.custom)if(x.qty)out.push({name:x.name,price:x.price,qty:x.qty});return out;
+}
+const est=items=>items.reduce((s,i)=>s+i.price*i.qty,0);
+
+/* ---------- render ---------- */
+function render(){
+ for(const b of document.querySelectorAll("nav.tabs button"))b.dataset.v===view?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current");
+ for(const v of ["home","order","friends","settle"])$("#v-"+v).hidden=v!==view;
+ if(view==="home"){unread=0}
+ $("#bdg").hidden=!unread;$("#bdg").textContent=unread;
+ ({home:rHome,order:rOrder,friends:rFriends,settle:rSettle})[view]();
+ const items=cartItems();$("#cart").hidden=!(view==="order"&&items.length);
+ $("#cartBtn").innerHTML=`<span>${items.reduce((s,i)=>s+i.qty,0)}点・目安 ${yen(est(items))}</span><span>注文内容を確認 →</span>`;
+}
+function ticket(o){
+ const inc=o.to===me,J=o.type==="joken",SS=J?STJ:ST,SL=J?STLJ:STL,idx=SS.indexOf(o.status),x=o.status==="declined"||o.status==="cancelled";
+ const items=(Array.isArray(o.items)?o.items:[]).map(i=>`<li><span>${i.shop&&i.shop!=="おねがい"?`<small class="note">${esc(i.shop)}｜</small>`:""}${esc(i.name)} × ${esc(i.qty)}</span><span>${Number(i.price)?yen(i.price*i.qty):"—"}</span></li>`).join("");
+ let acts="";
+ if(J&&inc&&o.status==="sent")acts=`<button class="btn main" data-a="cond">条件を出す</button><button class="btn" data-a="declined">ごめん、むり</button>`;
+ else if(J&&inc&&o.status==="proposed")acts=`<span class="note" style="align-self:center">${esc(nm(o.from))}のOK待ち</span><button class="btn" data-a="cond">条件を変える</button>`;
+ else if(J&&!inc&&o.status==="proposed")acts=`<button class="btn main" data-a="agree">OK！成立</button><button class="btn" data-a="reject">この条件はむり</button><button class="btn" data-a="cancelled">取り消す</button>`;
+ else if(J&&inc&&o.status==="done"&&!o.condDone)acts=`<button class="btn dark" data-a="conddone">条件を果たしてもらった</button>`;
+ else if(inc&&o.status==="sent")acts=`<button class="btn main" data-a="accepted">受ける！</button><button class="btn" data-a="declined">ごめん、むり</button>`;
+ else if(inc&&o.status==="accepted")acts=`<button class="btn main" data-a="buy">買えた・できた</button>`;
+ else if(!inc&&o.status==="sent")acts=`<button class="btn" data-a="cancelled">取り消す</button>`;
+ else if(!inc&&o.status==="bought")acts=`<button class="btn main" data-a="done">${owe(o)?"受け取って払った":"受け取った！ありがとう"}</button>`;
+ const pay=o.status==="bought"||o.status==="done"?`<div class="pay"><span>${J?"条件と交換（精算なし）":o.type==="kudasai"?"おごり（精算なし）":(inc?nm(o.from)+"から受け取る":"支払う額")}</span><span>${free(o)?yen(0):yen(owe(o))}${o.type==="warikan"?` <small>（合計${yen(o.total)}の半分）</small>`:""}</span></div>`:"";
+ const xl=o.status==="declined"?"お断りされました":o.status==="cancelled"?"取り消しました":"";
+ return `<article class="tk" data-id="${esc(o.id)}">
+ <div class="tk-top"><div class="no"><small>注文番号</small>${ticketNo(o.id)}</div>
+ <div class="who">${inc?"<span class='note'>注文が届きました</span><br><b>"+esc(nm(o.from))+"</b> から":"<b>"+esc(nm(o.to))+"</b> へ注文"}</div>
+ <span class="type t-${esc(o.type)}">${esc((TYPES[o.type]||["?"])[0])}</span></div>
+ <div class="perf"></div><ul class="items">${items}</ul>
+ <div class="meta">${o.place?`<div>場所：${esc(o.place)}</div>`:""}${o.when?`<div>いつまで：${esc(o.when)}</div>`:""}${o.note?`<div>ひとこと：${esc(o.note)}</div>`:""}<div>目安 ${yen(o.est)}・${esc(new Date(o.createdAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}))}${xl?"・"+xl:""}</div></div>
+ ${J?condBox(o,inc):""}<div class="steps${x?" x":""}" style="--n:${SL.length}">${SL.map((l,i)=>`<span class="${!x&&i<=idx?"on":""}">${l}</span>`).join("")}</div>
+ ${pay}${acts?`<div class="acts">${acts}</div>`:""}</article>`;
+}
+function condBox(o,inc){
+ const st=o.status==="sent"?(o.condRejected?`前の条件「${esc(o.lastCond||"")}」は断られました。${inc?"別の条件を出してください。":"新しい条件を待っています。"}`:(inc?"条件を出してください。":"相手が条件を考え中です。"))
+  :o.status==="proposed"?(inc?"相手のOKを待っています。":"この条件でOKなら成立です。")
+  :o.status==="declined"||o.status==="cancelled"?"不成立":
+  o.condDone?"条件は果たされました ✓":`成立済み：${inc?esc(nm(o.from))+"があなたに":"あなたが"+esc(nm(o.to))+"に"}果たす約束です。`;
+ return `<div class="cond"><b>交換条件</b>${o.cond&&o.status!=="sent"?esc(o.cond):"—"}<small>${st}</small></div>`;
+}
+function condSheet(id){
+ const o=orders.get(id);openSheet(`<h2 style="margin-top:0">交換条件を出す</h2><p class="note">${esc(nm(o.from))}がOKすると成立します。品物は無料で渡す代わりに、この条件を果たしてもらいます。</p>
+ <form id="condF"><label class="f" for="cd">条件</label><textarea id="cd" maxlength="120" required placeholder="例：今度ジュース1本おごって">${esc(o.status==="proposed"?o.cond:"")}</textarea>
+ <div class="presets">${PRESETS.map(t=>`<button type="button" data-pre="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+ <div class="acts" style="padding:14px 0 0"><button class="btn main">この条件を送る</button><button type="button" class="btn" data-close>やめる</button></div></form>`);
+ $("#condF").onsubmit=e=>{e.preventDefault();const c=$("#cd").value.trim();if(!c)return;closeSheet();setStatus(id,"proposed",{cond:c,condRejected:false})};
+}
+function rHome(){
+ const all=[...orders.values()].sort((a,b)=>b.createdAt-a.createdAt);
+ const list=all.filter(o=>homeTab==="in"?o.to===me:o.from===me);
+ const active=list.filter(o=>!["done","declined","cancelled"].includes(o.status)||(o.type==="joken"&&o.status==="done"&&!o.condDone)),past=list.filter(o=>!active.includes(o));
+ const cnt=t=>all.filter(o=>(t==="in"?o.to===me:o.from===me)&&!["done","declined","cancelled"].includes(o.status)).length;
+ $("#v-home").innerHTML=`<div class="seg" role="group"><button data-h="in" aria-pressed="${homeTab==="in"}">届いた注文 ${cnt("in")||""}</button><button data-h="out" aria-pressed="${homeTab==="out"}">送った注文 ${cnt("out")||""}</button></div>
+ ${active.length?active.map(ticket).join(""):`<div class="empty"><svg viewBox="0 0 120 120"><path d="M30 14h60v94l-10-7-10 7-10-7-10 7-10-7-10 7z" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/><path d="M42 40h36M42 54h36M42 68h20" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><circle cx="86" cy="86" r="16" fill="var(--band)" stroke="var(--ink)" stroke-width="3"/><path d="M79 86l5 5 9-10" fill="none" stroke="var(--ink)" stroke-width="3"/></svg>${homeTab==="in"?"いま届いている注文はありません":"進行中の注文はありません。「注文する」からどうぞ"}</div>`}
+ ${past.length?`<h2>これまで</h2>${past.slice(0,30).map(ticket).join("")}`:""}`;
+}
+function rOrder(){
+ const ms=mutuals();resolve(ms);
+ if(draft.to&&!ms.includes(draft.to))draft.to=null;
+ const cats=[FAV].concat(MENU.shops.map(x=>x.name));if(!cats.includes(cat))cat=cats[1];const items=shopItems(cat);
+ const busy=menuRun.requestedAt&&!(menuRun.finishedAt>menuRun.requestedAt)&&Date.now()-menuRun.requestedAt<20*60e3;
+ const upd=new Date(MENU.updatedAt||0);
+ const sx=($("#v-order .cats")||{}).scrollLeft||0,fx=($("#v-order .friends")||{}).scrollLeft||0;
+ $("#v-order").innerHTML=`<h2 style="margin-top:4px">だれに頼む？</h2>
+ ${ms.length?`<div class="friends">${ms.map(id=>`<button class="chip" data-to="${esc(id)}" aria-pressed="${draft.to===id}">${esc(nm(id))}</button>`).join("")}</div>`:`<div class="banner">相互フォローの友だちがまだいません。<button class="btn" data-go="friends">フレンドを探す</button></div>`}
+ <h2>払い方</h2><div class="types">${Object.entries(TYPES).map(([k,[a,b]])=>`<button data-type="${k}" aria-pressed="${draft.type===k}">${a.replace("(条件付き)","<span style='white-space:nowrap'>(条件付き)</span>")}<small>${b}</small></button>`).join("")}</div>
+ <div class="mh"><h2>メニュー</h2></div>
+ <p class="note" style="margin-top:0">価格は ${esc(upd.toLocaleDateString("ja-JP"))} 時点の税込の目安。${busy?"いまネットで最新の情報を調べています（数分かかります）。":""}${menuRun.message&&!busy?esc(menuRun.message):""}</p>
+ <div class="cats">${cats.map(c=>`<button data-cat="${esc(c)}" aria-pressed="${c===cat}">${esc(c)}</button>`).join("")}</div>
+ <div class="menu">${cat===FAV&&!items.length?'<p class="note">メニューの ☆ を押すと、よく買う物がここに集まります。</p>':""}${items.map(([n,p,e,sh])=>{const k=sh+"/"+n,q=(draft.cart[k]||{}).qty||0,fv=favs.some(f=>f.shop===sh&&f.name===n);return `<div class="mi"><button class="star" data-fav="${esc(k)}" aria-pressed="${fv}" aria-label="${esc(n)}をお気に入り${fv?"から外す":"に追加"}">${fv?"★":"☆"}</button><div class="nm">${esc(n)}<small>${cat===FAV?esc(sh)+"・":""}${p?(e?"推定 ":"目安 ")+yen(p):"お金はかからない"}</small></div><div class="qty"><button data-k="${esc(k)}" data-n="${esc(n)}" data-s="${esc(sh)}" data-p="${p}" data-d="-1" aria-label="${esc(n)}を減らす">−</button><b>${q}</b><button data-k="${esc(k)}" data-n="${esc(n)}" data-s="${esc(sh)}" data-p="${p}" data-d="1" aria-label="${esc(n)}を増やす">＋</button></div></div>`}).join("")}
+ ${draft.custom.map((x,i)=>`<div class="mi"><div class="nm">${esc(x.name)}<small>自由入力・${x.price?"目安 "+yen(x.price):"価格未定"}</small></div><div class="qty"><button data-c="${i}" data-d="-1" aria-label="減らす">−</button><b>${x.qty}</b><button data-c="${i}" data-d="1" aria-label="増やす">＋</button></div></div>`).join("")}</div>
+ <form class="add" id="addF"><input id="addN" placeholder="メニューにない物・お願い" maxlength="40" aria-label="品名"><input id="addP" type="number" inputmode="numeric" min="0" placeholder="目安円" aria-label="目安の値段"><button class="btn dark">追加</button></form>
+ <p class="note">値段は目安です。「推定」は確かな価格が見つからず相場から置いた値です。実際の金額は、買ってくれた人が入力します。</p>${(MENU.sources||[]).length?`<details class="note"><summary>価格の出典</summary>${MENU.sources.filter(u=>/^https:\/\//.test(u)).map(u=>`<div><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a></div>`).join("")}</details>`:""}`;
+ const ce=$("#v-order .cats"),fe=$("#v-order .friends");if(fe)fe.scrollLeft=fx;
+ if(ce){ce.scrollLeft=sx;const on=ce.querySelector("[aria-pressed=true]");if(on){const cr=ce.getBoundingClientRect(),or=on.getBoundingClientRect(),l=or.left-cr.left+ce.scrollLeft,r=l+or.width;if(l<ce.scrollLeft)ce.scrollLeft=l-8;else if(r>ce.scrollLeft+ce.clientWidth)ce.scrollLeft=r-ce.clientWidth+8}}
+}
+function rFriends(){
+ const ids=[...new Set(myF().concat([...followers]))].filter(i=>i!==me);resolve(ids);
+ $("#mecard").innerHTML=`<h2 style="margin-top:4px">あなた</h2><div class="banner"><div class="row" style="border:0;margin:0;padding:0">${av(me)}<div class="nm">${esc(myName||"…")}<small>この名前が友だちに表示されます</small></div><button class="btn" id="rename">変更</button></div>
+ <p class="note" style="margin:8px 0 2px">あなたのフレンドコード</p><div class="row" style="margin:0"><span class="code nm">${esc(myCode||"……")}</span><button class="btn main" id="copyCode">コピー</button></div>
+ <p class="note">このコードを LINE などで友だちに送り、お互いに追加すると注文し合えます。</p>
+ <div class="acts" style="padding:0">${"Notification" in window&&Notification.permission!=="granted"?'<button class="btn" id="notif">通知をオンにする</button>':""}<button class="btn" id="logout">ログアウト</button></div></div>`;
+ const row=id=>{const m=mutual(id),f=iFollow(id),fm=followsMe(id);
+  return `<div class="row">${av(id)}<div class="nm">${esc(nm(id))}<small>${m?"相互フォロー・注文できます":f?"フォロー中（返してもらうと注文できます）":"あなたをフォローしています"}</small></div><button class="btn ${f?"":"main"}" data-f="${esc(id)}">${f?"フォロー中":"フォローを返す"}</button></div>`};
+ const ms=ids.filter(mutual),wait=ids.filter(i=>iFollow(i)&&!followsMe(i)),back=ids.filter(i=>!iFollow(i)&&followsMe(i));
+ $("#flist").innerHTML=`<h2>相互フォロー ${ms.length}</h2>${ms.map(row).join("")||'<p class="note">まだいません。フレンドコードを送り合って、お互いに追加しましょう。</p>'}
+ ${back.length?`<h2>フォローを返してあげよう</h2>${back.map(row).join("")}`:""}
+ ${wait.length?`<h2>フォロー中（相手の返し待ち）</h2>${wait.map(row).join("")}`:""}`;
+}
+function rSettle(){
+ const open=[...orders.values()].filter(o=>o.status==="bought"&&o.type!=="kudasai");
+ const done=[...orders.values()].filter(o=>o.status==="done");
+ let pay=0,get=0;const per={};
+ for(const o of open){const a=owe(o);if(o.from===me){pay+=a;per[o.to]=(per[o.to]||0)-a}else{get+=a;per[o.from]=(per[o.from]||0)+a}}
+ let treated=0,treat=0;for(const o of done.filter(o=>o.type==="kudasai")){if(o.from===me)treated++;else treat++}
+ const prom=[...orders.values()].filter(o=>o.type==="joken"&&["accepted","bought","done"].includes(o.status)&&!o.condDone);
+ resolve(Object.keys(per).concat(prom.flatMap(o=>[o.from,o.to])));
+ $("#v-settle").innerHTML=`<h2 style="margin-top:4px">未精算</h2><div class="sum"><div>払う<b>${yen(pay)}</b></div><div>受け取る<b>${yen(get)}</b></div></div>
+ <h2>友だちごと</h2>${Object.entries(per).map(([id,v])=>`<div class="row">${av(id)}<div class="nm">${esc(nm(id))}<small>${v>0?"受け取る":"払う"}</small></div><b style="padding-right:8px;white-space:nowrap">${yen(Math.abs(v))}</b></div>`).join("")||'<p class="note">未精算の注文はありません。</p>'}
+ <h2>交換条件の約束</h2>${prom.map(o=>{const mine=o.from===me,id=mine?o.to:o.from;return `<div class="row">${av(id)}<div class="nm">${esc(o.cond||"")}<small>${mine?"あなたが"+esc(nm(id))+"に果たす":esc(nm(id))+"があなたに果たす"}</small></div></div>`}).join("")||'<p class="note">未完了の約束はありません。</p>'}
+ <h2>くださいっ！の記録</h2><div class="sum"><div>おごってもらった<b>${treated}回</b></div><div>おごった<b>${treat}回</b></div></div>
+ <p class="note">「購入」まで進んだ注文が未精算に入り、頼んだ人が「受け取って払った」を押すと消えます。</p>`;
+}
+
+/* ---------- actions ---------- */
+async function setStatus(id,status,extra){
+ const o=orders.get(id);if(!o)return;
+ try{await db.doc("orders/"+id).update(Object.assign({status,updatedAt:Date.now()},extra||{}))}catch(e){toast("更新できませんでした")}
+}
+function buySheet(id){
+ const o=orders.get(id);openSheet(`<h2 style="margin-top:0">買えた！合計はいくら？</h2><p class="note">${esc((TYPES[o.type]||[""])[0])}：${o.type==="joken"?"交換条件つきなので精算はありません。":o.type==="kudasai"?"おごりなので精算はありません。":o.type==="warikan"?"半分を相手に請求します。":"全額を相手に請求します。"}</p>
+ <form id="buyF"><label class="f" for="tot">実際の合計（円）</label><input id="tot" type="number" inputmode="numeric" min="0" value="${Number(o.est)||0}" required>
+ <div class="acts" style="padding:14px 0 0"><button class="btn main">購入済みにする</button><button type="button" class="btn" data-close>やめる</button></div></form>`);
+ $("#buyF").onsubmit=e=>{e.preventDefault();const t=Math.max(0,Math.round(Number($("#tot").value)||0));closeSheet();setStatus(id,"bought",{total:t})};
+}
+function confirmSheet(){
+ const items=cartItems(),ms=mutuals();
+ openSheet(`<h2 style="margin-top:0">注文内容の確認</h2>
+ <div class="row"><div class="nm">送り先<small>${draft.to?esc(nm(draft.to)):"まだ選んでいません"}</small></div><span class="type t-${draft.type}">${TYPES[draft.type][0]}</span></div>
+ ${!draft.to?`<div class="friends">${ms.map(id=>`<button class="chip" data-to2="${esc(id)}">${esc(nm(id))}</button>`).join("")}</div>`:""}
+ <ul class="items" style="padding:4px 2px">${items.map(i=>`<li><span>${i.shop&&i.shop!=="おねがい"?`<small class="note">${esc(i.shop)}｜</small>`:""}${esc(i.name)} × ${i.qty}</span><span>${i.price?yen(i.price*i.qty):"—"}</span></li>`).join("")}<li><b>目安の合計</b><b>${yen(est(items))}</b></li></ul>
+ <form id="sendF"><label class="f" for="pl">どこで（任意）</label><input id="pl" maxlength="40" placeholder="例：駅前のコンビニ" value="${esc(draft.place)}">
+ <label class="f" for="wh">いつまで（任意）</label><input id="wh" maxlength="30" placeholder="例：19時までに" value="${esc(draft.when)}">
+ <label class="f" for="nt">ひとこと（任意）</label><textarea id="nt" maxlength="200" placeholder="例：なければ別の味でもOK！">${esc(draft.note)}</textarea>
+ <div class="acts" style="padding:14px 0 0"><button class="btn main" ${draft.to?"":"disabled"}>この内容で注文する</button><button type="button" class="btn" data-close>戻る</button></div></form>`);
+ for(const id of ["pl","wh","nt"])$("#"+id).oninput=()=>{draft.place=$("#pl").value;draft.when=$("#wh").value;draft.note=$("#nt").value;saveDraft()};
+ $("#sendF").onsubmit=async e=>{e.preventDefault();if(!draft.to||!items.length)return;
+  const b=e.submitter||$("#sendF .main");b.disabled=true;
+  const ref=db.collection("orders").doc(),now=Date.now();
+  try{await ref.set({from:me,to:draft.to,type:draft.type,items,est:est(items),place:draft.place.trim(),when:draft.when.trim(),note:draft.note.trim(),status:"sent",total:null,createdAt:now,updatedAt:now});
+   closeSheet();toast(nm(draft.to)+" に注文しました！");draft.cart={};draft.custom=[];draft.note="";draft.place="";draft.when="";saveDraft();view="home";homeTab="out";render();
+  }catch(err){b.disabled=false;toast(err&&err.code==="quota_exceeded"?"保存できる件数の上限です":"送信できませんでした")}};
+}
+function openSheet(h){const s=$("#sheet");s.innerHTML=`<div role="dialog" aria-modal="true">${h}</div>`;s.hidden=false}
+function closeSheet(){$("#sheet").hidden=true;$("#sheet").innerHTML=""}
+async function toggleFav(k){
+ if(!db||!me)return toast("サインインするとお気に入りを保存できます");
+ const i=k.indexOf("/"),shop=k.slice(0,i),name=k.slice(i+1),cur=favs.slice();
+ if(favs.some(f=>f.shop===shop&&f.name===name))favs=favs.filter(f=>!(f.shop===shop&&f.name===name));
+ else{const it=shopItems(shop).find(x=>x[0]===name)||[name,0,0];favs=favs.concat({shop,name,price:it[1],est:it[2]})}
+ render();
+ try{await db.doc("users/"+me+"/private/favs").set({items:favs})}catch(e){favs=cur;render();toast("お気に入りを保存できませんでした")}
+}
+async function toggleFollow(id){
+ const cur=myF().slice(),next=cur.includes(id)?cur.filter(x=>x!==id):cur.concat(id);
+ follows[me]=next;render();if($("#hits").innerHTML)search();
+ try{await db.doc("follows/"+me).set({ids:next,updatedAt:Date.now()})}catch(e){follows[me]=cur;render();toast("フォローを保存できませんでした")}
+}
+
+document.addEventListener("click",e=>{
+ const t=e.target.closest("button");if(!t)return;
+ if(t.closest("nav.tabs")){view=t.dataset.v;render();scrollTo(0,0);return}
+ if(t.hasAttribute("data-close")){closeSheet();return}
+ if(t.dataset.go){view=t.dataset.go;render();return}
+ if(t.dataset.h){homeTab=t.dataset.h;render();return}
+ if(t.dataset.to){draft.to=draft.to===t.dataset.to?null:t.dataset.to;saveDraft();render();return}
+ if(t.dataset.to2){draft.to=t.dataset.to2;saveDraft();confirmSheet();return}
+ if(t.dataset.type){draft.type=t.dataset.type;saveDraft();render();return}
+ if(t.dataset.cat){cat=t.dataset.cat;render();return}
+ if(t.dataset.k){const k=t.dataset.k,c=draft.cart[k]||{shop:t.dataset.s,name:t.dataset.n,price:Number(t.dataset.p)||0,qty:0};c.qty=Math.max(0,Math.min(99,c.qty+Number(t.dataset.d)));if(c.qty)draft.cart[k]=c;else delete draft.cart[k];saveDraft();render();return}
+ if(t.dataset.fav){toggleFav(t.dataset.fav);return}
+ if(t.dataset.c){const x=draft.custom[t.dataset.c];x.qty=Math.max(0,Math.min(99,x.qty+Number(t.dataset.d)));if(!x.qty)draft.custom.splice(t.dataset.c,1);saveDraft();render();return}
+ if(t.dataset.f){if(db&&me)toggleFollow(t.dataset.f);return}
+ if(t.id==="cartBtn"){confirmSheet();return}
+ if(t.dataset.pre){$("#cd").value=t.dataset.pre;return}
+ if(t.dataset.a){const id=t.closest(".tk").dataset.id,a=t.dataset.a,o=orders.get(id);
+  if(a==="buy")return buySheet(id);if(a==="cond")return condSheet(id);
+  t.disabled=true;
+  if(a==="agree")setStatus(id,"accepted",{agreedAt:Date.now()});
+  else if(a==="reject")setStatus(id,"sent",{condRejected:true,lastCond:o.cond||"",cond:""});
+  else if(a==="conddone")setStatus(id,o.status,{condDone:true});
+  else setStatus(id,a);return}
+});
+$("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet"&&!($("#nameF")&&!myName))closeSheet()});
+document.addEventListener("submit",e=>{if(e.target.id!=="addF")return;e.preventDefault();
+ const n=$("#addN").value.trim();if(!n)return;draft.custom.push({name:n,price:Math.max(0,Math.round(Number($("#addP").value)||0)),qty:1});saveDraft();render()});
+async function search(){
+ const box=$("#hits"),q=$("#q").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,"");if(!box||!db)return;
+ if(!q){box.innerHTML="";return}
+ let uid=null;try{const c=await db.doc("codes/"+q).get();uid=c.exists?String(c.data().uid||""):null}catch(e){}
+ if(!uid){box.innerHTML='<p class="note">そのコードの人は見つかりませんでした。</p>';return}
+ if(uid===me){box.innerHTML='<p class="note">それはあなたのコードです。</p>';return}
+ delete names[uid];await resolve([uid]);
+ box.innerHTML=`<div class="row">${av(uid)}<div class="nm">${esc(nm(uid))}<small>${mutual(uid)?"相互フォロー":followsMe(uid)?"あなたをフォローしています":"コード "+esc(q)}</small></div><button class="btn ${iFollow(uid)?"":"main"}" data-f="${esc(uid)}">${iFollow(uid)?"フォロー中":"フォロー"}</button></div>`;
+}
+document.addEventListener("submit",e=>{if(e.target.id==="codeF"){e.preventDefault();search()}});
+document.addEventListener("click",async e=>{
+ const t=e.target.closest("button");if(!t)return;
+ if(t.id==="copyCode"){try{await navigator.clipboard.writeText(`おねがいオーダーでフレンドになろう！\nフレンドコード：${myCode}\n${location.href.split("#")[0]}`);toast("コピーしました。LINE などに貼って送ってください")}catch(err){toast("コピーできませんでした。コードを長押しでコピーしてください")}}
+ if(t.id==="notif"){try{await Notification.requestPermission()}catch(err){}render()}
+ if(t.id==="logout"){await auth.signOut();location.reload()}
+ if(t.id==="rename")nameSheet(myName);
+});
+function nameSheet(cur){
+ openSheet(`<h2 style="margin-top:0">${cur?"名前を変更":"はじめまして！"}</h2><form id="nameF"><label class="f" for="nmI">友だちに表示される名前</label><input id="nmI" maxlength="20" required value="${esc(cur||"")}" placeholder="例：たろう"><div class="acts" style="padding:14px 0 0"><button class="btn main">決定</button>${cur?'<button type="button" class="btn" data-close>やめる</button>':""}</div></form>`);
+ $("#nameF").onsubmit=async e=>{e.preventDefault();const n=$("#nmI").value.trim().slice(0,20);if(!n)return;
+  try{await saveProfile(n);closeSheet();render()}catch(err){toast("保存できませんでした")}};
+}
+const CODE_CH="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+async function saveProfile(n){
+ if(!myCode){
+  for(let k=0;k<6&&!myCode;k++){const c=Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>CODE_CH[x%CODE_CH.length]).join("");
+   try{await db.doc("codes/"+c).set({uid:me});myCode=c}catch(e){}}
+  if(!myCode)throw new Error("code");
+ }
+ await db.doc("users/"+me).set({name:n,code:myCode,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+ myName=n;names[me]=n;
+}
+function notify(t){try{if(document.hidden&&"Notification" in window&&Notification.permission==="granted")new Notification("おねがいオーダー",{body:t})}catch(e){}}
+
+/* ---------- boot ---------- */
+function parseCfg(t){const m=String(t||"").match(/\{[\s\S]*\}/);if(!m)return null;
+ try{return JSON.parse(m[0])}catch(e){}
+ try{return JSON.parse(m[0].replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g,'$1"$2":').replace(/'/g,'"').replace(/,\s*}/g,"}"))}catch(e){return null}}
+function setupScreen(){
+ for(const v of ["home","order","friends","settle"])$("#v-"+v).hidden=true;$("nav.tabs").hidden=true;$("#status").hidden=true;
+ const el=$("#v-setup");el.hidden=false;
+ el.innerHTML=`<h2 style="margin-top:4px">はじめの設定（管理者だけ）</h2><p>このアプリはまだ Firebase につながっていません。Firebase コンソールの「プロジェクトの設定 → マイアプリ」にある <b>firebaseConfig</b> をそのまま貼り付けてください。</p>
+ <form id="cfgF"><textarea id="cfgT" style="min-height:160px" placeholder='const firebaseConfig = { apiKey: "…", authDomain: "…", projectId: "…", appId: "…" };'></textarea><div class="acts" style="padding:12px 0 0"><button class="btn main">つなぐ</button></div></form>
+ <p class="note">ここで貼った設定はこの端末だけに保存されます。みんなに配るときは index.html の FIREBASE_CONFIG に書き込んでから公開してください。</p>`;
+ $("#cfgF").onsubmit=e=>{e.preventDefault();const c=parseCfg($("#cfgT").value);if(!c||!c.apiKey||!c.projectId)return toast("apiKey と projectId が見つかりません");try{localStorage.setItem("onegai-fbconfig",JSON.stringify(c))}catch(err){}location.reload()};
+}
+function loginScreen(){
+ for(const v of ["home","order","friends","settle"])$("#v-"+v).hidden=true;$("nav.tabs").hidden=true;$("#status").hidden=true;
+ const el=$("#v-setup");el.hidden=false;
+ el.innerHTML=`<h2 style="margin-top:4px">ようこそ</h2><p>友だちとおつかい・お願いを注文し合うアプリです。はじめ方を選んでください。</p>
+ <div class="acts" style="padding:0;flex-direction:column;align-items:stretch"><button class="btn main" id="gIn">Google でログイン</button><button class="btn" id="aIn">ゲストではじめる</button></div>
+ <p class="note">Google でログインすると、機種変更しても同じアカウントで使えます。ゲストはこの端末のこのブラウザだけで使えます（ブラウザのデータを消すと戻せません）。</p>`;
+ $("#gIn").onclick=async()=>{try{await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider())}catch(e){if(e&&e.code==="auth/popup-blocked"||e&&e.code==="auth/operation-not-supported-in-this-environment")auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());else toast("ログインできませんでした（"+(e&&e.code||"error")+"）")}};
+ $("#aIn").onclick=async()=>{try{await auth.signInAnonymously()}catch(e){toast("はじめられませんでした（"+(e&&e.code||"error")+"）")}};
+}
+let started=false;
+async function start(u){
+ if(started)return;started=true;me=u.uid;
+ $("#v-setup").hidden=true;$("nav.tabs").hidden=false;
+ const st=$("#status");st.hidden=false;st.textContent="つながっています…";
+ const timer=setTimeout(()=>{st.hidden=false;st.textContent="データにまだつながりません。通信状況を確認してください。"},10000);
+ const ok=s=>{if(!s.metadata.fromCache){clearTimeout(timer);st.hidden=true}};
+ const fail=e=>{clearTimeout(timer);st.hidden=false;st.textContent="データを読み込めませんでした（"+(e&&e.code||"error")+"）"};
+ try{const p=await db.doc("users/"+me).get();const v=p.exists&&p.data();if(v){myName=String(v.name||"");myCode=String(v.code||"");names[me]=myName}}catch(e){}
+ render();if(!myName)nameSheet("");
+ db.doc("users/"+me+"/private/favs").onSnapshot(s=>{const v=s.exists&&s.data();favs=v&&Array.isArray(v.items)?v.items.filter(f=>f&&typeof f.name==="string"&&typeof f.shop==="string"):[];render()},()=>{});
+ db.doc("follows/"+me).onSnapshot(s=>{const v=s.exists&&s.data();follows[me]=v&&Array.isArray(v.ids)?v.ids.filter(x=>typeof x==="string"):[];ok(s);render()},fail);
+ db.collection("follows").where("ids","array-contains",me).onSnapshot(s=>{const before=new Set(followers);followers=new Set(s.docs.map(d=>d.id));
+  if(!s.metadata.fromCache&&before.size)for(const id of followers)if(!before.has(id)){resolve([id]);toast("新しくフォローされました");notify("新しくフォローされました")}
+  ok(s);render()},fail);
+ const take=(s,inc)=>{
+  for(const ch of s.docChanges()){const d=ch.doc,v=Object.assign({id:d.id},d.data());
+   if(ch.type==="removed"){orders.delete(d.id);continue}
+   if(v.from!==me&&v.to!==me)continue;const prev=orders.get(d.id);orders.set(d.id,v);
+   if(!inc&&prev&&v.status==="proposed"&&(prev.status!=="proposed"||prev.cond!==v.cond)){toast(nm(v.to)+"から条件が届きました");notify(nm(v.to)+"から交換条件が届きました");if(view!=="home")unread++}
+   if(!inc&&prev&&prev.status!==v.status&&["accepted","declined","bought"].includes(v.status)&&v.type!=="joken"||(!inc&&prev&&v.type==="joken"&&prev.status!==v.status&&["declined","bought"].includes(v.status))){const m={accepted:"注文を受けてくれました",declined:"注文がお断りされました",bought:"買えたそうです！"}[v.status];toast(nm(v.to)+"："+m);notify(nm(v.to)+"："+m)}
+   if(inc&&prev&&v.type==="joken"&&prev.status==="proposed"&&v.status==="accepted"){toast("交換条件が成立しました！");notify("交換条件が成立しました")}
+   if(inc&&prev&&v.type==="joken"&&prev.status==="proposed"&&v.status==="sent")toast("条件が断られました。別の条件を出せます");
+   if(inc&&!seenIn.has(d.id)){seenIn.add(d.id);if(!firstIn&&v.status==="sent"){resolve([v.from]);toast("注文が届きました！");notify(nm(v.from)+"から注文が届きました");if(view!=="home")unread++}}
+  }
+  if(inc&&!s.metadata.fromCache)firstIn=false;
+  resolve([...orders.values()].flatMap(o=>[o.from,o.to]));ok(s);render();
+ };
+ db.collection("orders").where("to","==",me).onSnapshot(s=>take(s,true),fail);
+ db.collection("orders").where("from","==",me).onSnapshot(s=>take(s,false),fail);
+}
+render();
+(()=>{
+ let cfg=FIREBASE_CONFIG;if(!cfg){try{cfg=JSON.parse(localStorage.getItem("onegai-fbconfig")||"null")}catch(e){}}
+ if(typeof firebase==="undefined"){$("#status").textContent="Firebase を読み込めませんでした。通信状況を確認してください。";return}
+ if(!cfg)return setupScreen();
+ try{fbApp=firebase.initializeApp(cfg);auth=firebase.auth();db=firebase.firestore();
+  if(window.__ONEGAI_EMU){auth.useEmulator("http://127.0.0.1:9099",{disableWarnings:true});db.useEmulator("127.0.0.1",8080)}
+ }catch(e){$("#status").textContent="Firebase の設定が正しくありません（"+(e&&e.message||"")+"）";return}
+ $("#status").textContent="ログインを確認しています…";
+ auth.onAuthStateChanged(u=>{if(u)start(u);else loginScreen()});
+})();
+}
+</script>
+</body>
+</html>
