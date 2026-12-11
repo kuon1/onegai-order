@@ -46,14 +46,14 @@ service cloud.firestore {
         && request.resource.data.from == me()
         && request.resource.data.to is string
         && request.resource.data.status == 'sent'
-        && request.resource.data.type in ['kudasai', 'joken', 'warikan', 'kanedasu']
+        && request.resource.data.type in ['kudasai', 'joken', 'warikan', 'kanedasu', 'orei']
         && request.resource.data.items is list
         && request.resource.data.items.size() <= 50
         && isMutual(me(), request.resource.data.to);
       allow update: if signedIn()
         && (resource.data.from == me() || resource.data.to == me())
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'updatedAt', 'total', 'cond', 'condRejected', 'lastCond', 'agreedAt', 'condDone', 'checks', 'progress', 'mood', 'log', 'lastUpdateAt', 'pingAt', 'thanks', 'boughtAt']);
+             .hasOnly(['status', 'updatedAt', 'total', 'cond', 'condRejected', 'lastCond', 'agreedAt', 'condDone', 'checks', 'progress', 'mood', 'log', 'lastUpdateAt', 'pingAt', 'thanks', 'boughtAt', 'rewardDone']);
       allow delete: if false;
     }
   }

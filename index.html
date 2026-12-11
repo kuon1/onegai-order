@@ -44,7 +44,7 @@ nav.tabs svg{width:24px;height:24px}
 .no small{display:block;font-size:12px;color:var(--mut);font-weight:500}
 .who{flex:1;font-size:14px}.who b{font-size:17px}
 .type{display:inline-block;font-weight:800;font-size:14px;padding:3px 10px;border-radius:99px;white-space:nowrap;color:#fff}
-.t-kudasai{background:var(--pink)}.t-warikan{background:var(--blue)}.t-kanedasu{background:#1d1a12;color:#ffcf2e}.t-joken{background:var(--card);color:var(--pink);box-shadow:inset 0 0 0 2px var(--pink)}
+.t-orei{background:#2f9e44;color:#fff}.t-kudasai{background:var(--pink)}.t-warikan{background:var(--blue)}.t-kanedasu{background:#1d1a12;color:#ffcf2e}.t-joken{background:var(--card);color:var(--pink);box-shadow:inset 0 0 0 2px var(--pink)}
 .cond{margin:0 16px 12px;padding:10px 12px;border-radius:12px;border:2px dashed var(--pink);overflow-wrap:anywhere}.cond b{display:block;font-size:13px;color:var(--pink)}.cond small{display:block;color:var(--mut);font-size:13px}
 .presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.presets button{border:1.5px solid var(--line);background:var(--card);padding:0 12px;font-size:14px}
 .perf{border-top:2px dashed var(--line);margin:0 12px}
@@ -174,10 +174,11 @@ let MENU=DEFAULT_MENU,favs=[],menuRun={},menuCfg={},mcp=null,owner=false;
 const FAV="★お気に入り";
 const validMenu_=v=>v&&Array.isArray(v.shops)&&v.shops.length&&v.shops.every(x=>x&&typeof x.name==="string"&&Array.isArray(x.items));
 const shopItems=c=>c===FAV?favs.map(f=>[f.name,f.price,f.est,f.shop]):((MENU.shops.find(x=>x.name===c)||{items:[]}).items.map(it=>[String(it[0]),Number(it[1])||0,it[2]?1:0,c]));
-const TYPES={kudasai:["おねがいっ！","おごってほしい"],joken:["おねがいっ！(条件付き)","相手の条件しだい"],warikan:["割り勘","半分ずつ払う"],kanedasu:["金は出す！","全額こっち持ち"]};
+const TYPES={kudasai:["おねがいっ！","おごってほしい"],joken:["おねがいっ！(条件付き)","相手の条件しだい"],warikan:["割り勘","半分ずつ払う"],kanedasu:["金は出す！","全額こっち持ち"],orei:["お礼する！","お礼を自分で決める"]};
+const OREI_P=["ランチおごる","ジュースおごる","カフェでおごる","飲みに連れてく","お菓子あげる","今度こっちが手伝う","おすすめの物をプレゼント"];
 const ST=["sent","accepted","bought","done"],STL=["送信","受付","購入","受取"];
 const STJ=["sent","proposed","accepted","bought","done"],STLJ=["送信","条件","成立","購入","受取"];
-const free=o=>o.type==="kudasai"||o.type==="joken";
+const free=o=>o.type==="kudasai"||o.type==="joken"||o.type==="orei";
 const PRESETS=["今度ジュース1本おごって","次のおつかいはそっちが行く","宿題（課題）を手伝って","肩もみ5分","掃除当番を1回代わって"];
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
@@ -234,7 +235,8 @@ function ticket(o){
  else if(inc&&o.status==="accepted")acts=`<button class="btn main" data-a="buy">買えた・できた</button>`;
  else if(!inc&&o.status==="sent")acts=`<button class="btn" data-a="cancelled">取り消す</button>`;
  else if(!inc&&o.status==="bought")acts=`<button class="btn main" data-a="done">${owe(o)?"受け取って払った":"受け取った！ありがとう"}</button>`;
- const pay=o.status==="bought"||o.status==="done"?`<div class="pay"><span>${J?"条件と交換（精算なし）":o.type==="kudasai"?"おごり（精算なし）":(inc?nm(o.from)+"から受け取る":"支払う額")}</span><span>${free(o)?yen(0):yen(owe(o))}${o.type==="warikan"?` <small>（合計${yen(o.total)}の半分）</small>`:""}</span></div>`:"";
+ const pay=o.status==="bought"||o.status==="done"?`<div class="pay"><span>${J?"条件と交換（精算なし）":o.type==="orei"?"お礼と交換（精算なし）":o.type==="kudasai"?"おごり（精算なし）":(inc?nm(o.from)+"から受け取る":"支払う額")}</span><span>${free(o)?yen(0):yen(owe(o))}${o.type==="warikan"?` <small>（合計${yen(o.total)}の半分）</small>`:""}</span></div>`:"";
+ if(inc&&o.type==="orei"&&["bought","done"].includes(o.status)&&!o.rewardDone)acts+=`<button class="btn dark" data-a="rewarddone">お礼を受け取った</button>`;
  if(!inc&&o.status==="done"&&!hasThx(o))acts+=`<button class="btn" data-thx="1">💌 感謝を伝える</button>`;
  const xl=o.status==="declined"?"お断りされました":o.status==="cancelled"?"取り消しました":"";
  return `<article class="tk" data-id="${esc(o.id)}">
@@ -243,9 +245,12 @@ function ticket(o){
  <span class="type t-${esc(o.type)}">${esc((TYPES[o.type]||["?"])[0])}</span></div>
  <div class="perf"></div><ul class="items">${items}</ul>
  <div class="meta">${o.place?`<div>場所：${esc(o.place)}</div>`:""}${o.dueAt?`<div>期限：${esc(fmtDue(o.dueAt))}</div>`:""}${o.when?`<div>時間：${esc(o.when)}</div>`:""}${o.note?`<div>ひとこと：${esc(o.note)}</div>`:""}<div>目安 ${yen(o.est)}・${esc(new Date(o.createdAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}))}${xl?"・"+xl:""}</div></div>
- ${J?condBox(o,inc):""}<div class="steps${x?" x":""}" style="--n:${SL.length}">${SL.map((l,i)=>`<span class="${!x&&i<=idx?"on":""}">${l}</span>`).join("")}</div>
+ ${J?condBox(o,inc):""}${o.type==="orei"?rewardBox(o,inc):""}<div class="steps${x?" x":""}" style="--n:${SL.length}">${SL.map((l,i)=>`<span class="${!x&&i<=idx?"on":""}">${l}</span>`).join("")}</div>
  ${thanksBox(o,inc)}${pay}${acts?`<div class="acts">${acts}</div>`:""}</article>`;
 }
+function rewardBox(o,inc){const other=inc?nm(o.from):nm(o.to);
+ const st=o.status==="declined"||o.status==="cancelled"?"不成立":o.rewardDone?"お礼は受け取り済み ✓":["bought","done"].includes(o.status)?(inc?esc(other)+"からお礼を受け取ったら、下のボタンを押してください。":"あなたが"+esc(other)+"にお礼する番です。"):(inc?"完了したら"+esc(other)+"がお礼してくれます。":"完了したら、あなたが"+esc(other)+"にお礼します。");
+ return `<div class="cond" style="border-color:#2f9e44"><b style="color:#2f9e44">お礼の約束</b>${esc(o.reward||"")}<small>${st}</small></div>`}
 function condBox(o,inc){
  const st=o.status==="sent"?(o.condRejected?`前の条件「${esc(o.lastCond||"")}」は断られました。${inc?"別の条件を出してください。":"新しい条件を待っています。"}`:(inc?"条件を出してください。":"相手が条件を考え中です。"))
   :o.status==="proposed"?(inc?"相手のOKを待っています。":"この条件でOKなら成立です。")
@@ -268,7 +273,8 @@ function dueLabel(t){if(!t)return null;const d=t-Date.now(),h=d/36e5;
  return {t:fmtDue(t)+"まで",late:false}}
 const byDue=(a,b)=>(a.dueAt||9e15)-(b.dueAt||9e15)||a.createdAt-b.createdAt;
 const myTasks=()=>[...orders.values()].filter(o=>o.to===me&&o.status==="accepted").sort(byDue);
-const myPromises=()=>[...orders.values()].filter(o=>o.from===me&&o.type==="joken"&&["accepted","bought","done"].includes(o.status)&&!o.condDone);
+const isProm=o=>["accepted","bought","done"].includes(o.status)&&(o.type==="joken"&&!o.condDone||o.type==="orei"&&!o.rewardDone);
+const myPromises=()=>[...orders.values()].filter(o=>o.from===me&&isProm(o));
 function checksOf(o){const n=Array.isArray(o.items)?o.items.length:0,c=Array.isArray(o.checks)?o.checks:[];return Array.from({length:n},(_,i)=>!!c[i])}
 function taskCard(o,mine){
  const items=Array.isArray(o.items)?o.items:[],ck=checksOf(o),done=ck.filter(Boolean).length,dl=dueLabel(o.dueAt),other=mine?o.from:o.to;
@@ -284,7 +290,7 @@ function rTasks(){
  resolve(ts.concat(wait,pr,fin).flatMap(o=>[o.from,o.to]));
  $("#v-tasks").innerHTML=`${kindCard()}<h2>やること ${ts.length}</h2>
  ${ts.map(o=>isWork(o)?workCard(o,true):taskCard(o,true)).join("")||'<p class="note">いま引き受けているおねがいはありません。届いた注文で「受ける！」を押すと、ここに追加されます。</p>'}
- ${pr.length?`<h2>果たす約束</h2>${pr.map(o=>`<div class="row"><div class="nm">${esc(o.cond||"")}<small>${esc(nm(o.to))}との交換条件・相手が「条件を果たしてもらった」を押すと完了</small></div></div>`).join("")}`:""}
+ ${pr.length?`<h2>果たす約束</h2>${pr.map(o=>`<div class="row"><div class="nm">${esc(o.type==="orei"?o.reward||"":o.cond||"")}<small>${o.type==="orei"?esc(nm(o.to))+"へのお礼・相手が「お礼を受け取った」を押すと完了":esc(nm(o.to))+"との交換条件・相手が「条件を果たしてもらった」を押すと完了"}</small></div></div>`).join("")}`:""}
  ${wait.length?`<h2>頼んでいるもの</h2>${wait.map(o=>isWork(o)?workCard(o,false):taskCard(o,false)).join("")}`:""}
  ${fin.length?`<h2>完了したおねがい</h2>${fin.map(o=>`<div class="row"><div class="nm">${esc(nm(o.from))} の${isWork(o)?"作業依頼":"おねがい"}<small>${isWork(o)?esc(o.title||""):esc((Array.isArray(o.items)?o.items:[]).map(i=>i.name).join("、"))}・${o.status==="done"?(isWork(o)?"確認済み":"受け取り済み"):(isWork(o)?"完了報告済み":"購入済み")}${hasThx(o)?" ・💌"+esc(o.thanks.em||"")+esc(o.thanks.label||"感謝が届きました"):""}</small></div><span>✅</span></div>`).join("")}`:""}`;
 }
@@ -310,7 +316,7 @@ const PRIO={high:"急ぎ",mid:"普通",low:"いつでも"};
 const MOODS={ok:["順調","#2f9e44"],wait:["確認待ち","#2a6df4"],late:["少し遅れ","#d9480f"],help:["相談したい","#e03131"]};
 const PHR=["着手しました","半分くらい終わりました","あと少しです","今日中に終わりそう","確認したいことがあります","少し時間をください"];
 const REACT=["ありがとう！","急ぎでお願い","ゆっくりでOK","了解です"];
-const WTYPES={kudasai:["おねがいっ！","無償でおねがい"],joken:["おねがいっ！(条件付き)","相手の条件しだい"],kanedasu:["金は出す！","お礼を払う"]};
+const WTYPES={kudasai:["おねがいっ！","無償でおねがい"],joken:["おねがいっ！(条件付き)","相手の条件しだい"],kanedasu:["金は出す！","お礼を払う"],orei:["お礼する！","お礼を自分で決める"]};
 const isWork=o=>o&&o.kind==="work";
 let mode="shop",wcat="日常",wForce=true;
 let wd={title:"",detail:"",subs:"",prio:"mid",due:"",reward:"",type:"kudasai"};
@@ -326,7 +332,7 @@ function rOrderWork(){
  if($("#wF")&&!wForce){$("#wfr").innerHTML=fr;$("#wsend").disabled=!draft.to;return}
  wForce=false;
  $("#v-order").innerHTML=`${modeSeg()}<h2>だれに頼む？</h2><div id="wfr">${fr}</div>
- <h2>お礼の形</h2><div class="types" style="grid-template-columns:repeat(3,minmax(0,1fr))">${Object.entries(WTYPES).map(([k,[a,b]])=>`<button data-wtype="${k}" aria-pressed="${wd.type===k}">${a.replace("(条件付き)","<span style='white-space:nowrap'>(条件付き)</span>")}<small>${b}</small></button>`).join("")}</div>
+ <h2>お礼の形</h2><div class="types">${Object.entries(WTYPES).map(([k,[a,b]])=>`<button data-wtype="${k}" aria-pressed="${wd.type===k}">${a.replace("(条件付き)","<span style='white-space:nowrap'>(条件付き)</span>")}<small>${b}</small></button>`).join("")}</div>
  <h2>よくあるおねがい</h2><div class="cats">${Object.keys(WORK_T).map(c=>`<button data-wcat="${esc(c)}" aria-pressed="${c===wcat}">${esc(c)}</button>`).join("")}</div>
  <div class="tpl">${WORK_T[wcat].map(([t],i)=>`<button data-tpl="${i}">${esc(t)}</button>`).join("")}</div>
  <form id="wF"><label class="f" for="wt">なにをしてほしい？</label><input id="wt" maxlength="40" required placeholder="例：来週の会議資料を作って" value="${esc(wd.title)}">
@@ -334,17 +340,18 @@ function rOrderWork(){
  <label class="f" for="wdt">くわしく（任意）</label><textarea id="wdt" maxlength="500" placeholder="例：A4で3枚くらい。去年の資料はドライブにあります">${esc(wd.detail)}</textarea>
  <label class="f" for="wdu">いつまで（任意）</label><input id="wdu" type="datetime-local" value="${esc(wd.due)}">
  <label class="f">急ぎ具合</label><div class="seg" role="group">${Object.entries(PRIO).map(([k,v])=>`<button type="button" data-prio="${k}" aria-pressed="${wd.prio===k}">${v}</button>`).join("")}</div>
+ ${wd.type==="orei"?`<label class="f" for="wrw">お礼の内容</label><input id="wrw" maxlength="60" required placeholder="例：ランチおごる" value="${esc(wd.rew||"")}"><div class="presets">${OREI_P.map(t=>`<button type="button" data-rwp="${esc(t)}">${esc(t)}</button>`).join("")}</div>`:""}
  ${wd.type==="kanedasu"?`<label class="f" for="wr">お礼の金額（円）</label><input id="wr" type="number" inputmode="numeric" min="0" placeholder="例：1000" value="${esc(wd.reward)}">`:""}
  <div class="acts" style="padding:16px 0 0"><button class="btn main" id="wsend" ${draft.to?"":"disabled"}>この内容で依頼する</button></div></form>
  <p class="note">相手が受けると、相手の「タスク」に入ります。進捗は％とひとことで届き、「進捗どう？」でいつでも確認できます。</p>`;
- const sync=()=>{wd.title=$("#wt").value;wd.subs=$("#ws").value;wd.detail=$("#wdt").value;wd.due=$("#wdu").value;if($("#wr"))wd.reward=$("#wr").value;saveW()};
+ const sync=()=>{wd.title=$("#wt").value;wd.subs=$("#ws").value;wd.detail=$("#wdt").value;wd.due=$("#wdu").value;if($("#wr"))wd.reward=$("#wr").value;if($("#wrw"))wd.rew=$("#wrw").value;saveW()};
  for(const el of document.querySelectorAll("#wF input,#wF textarea"))el.oninput=sync;
- $("#wF").onsubmit=async e=>{e.preventDefault();sync();if(!draft.to)return toast("だれに頼むか選んでください");const title=wd.title.trim();if(!title)return;
+ $("#wF").onsubmit=async e=>{e.preventDefault();sync();if(!draft.to)return toast("だれに頼むか選んでください");const title=wd.title.trim();if(!title)return;const rew=wd.type==="orei"?String(wd.rew||"").trim().slice(0,60):"";if(wd.type==="orei"&&!rew)return toast("お礼の内容を入れてください");
   const subs=wd.subs.split("\n").map(x=>x.trim()).filter(Boolean).slice(0,30);
   const items=(subs.length?subs:[title]).map(n=>({name:n.slice(0,60),qty:1,price:0,shop:"作業"}));
   const reward=wd.type==="kanedasu"?Math.max(0,Math.round(Number(wd.reward)||0)):0,now=Date.now(),b=$("#wsend");b.disabled=true;
-  try{await db.collection("orders").doc().set({kind:"work",from:me,to:draft.to,type:wd.type,title,items,est:reward,note:wd.detail.trim(),place:"",when:"",prio:wd.prio,dueAt:wd.due?(new Date(wd.due).getTime()||null):null,checks:items.map(()=>false),progress:0,mood:"",log:[],status:"sent",total:null,createdAt:now,updatedAt:now});
-   toast(nm(draft.to)+" に依頼しました！");wd={title:"",detail:"",subs:"",prio:"mid",due:"",reward:"",type:wd.type};saveW();wForce=true;view="home";homeTab="out";render();
+  try{await db.collection("orders").doc().set({kind:"work",from:me,to:draft.to,type:wd.type,title,items,est:reward,note:wd.detail.trim(),place:"",when:"",prio:wd.prio,dueAt:wd.due?(new Date(wd.due).getTime()||null):null,checks:items.map(()=>false),progress:0,mood:"",log:[],status:"sent",total:null,createdAt:now,updatedAt:now,...(rew?{reward:rew,rewardDone:false}:{})});
+   toast(nm(draft.to)+" に依頼しました！");wd={title:"",detail:"",subs:"",prio:"mid",due:"",reward:"",rew:"",type:wd.type};saveW();wForce=true;view="home";homeTab="out";render();
   }catch(err){b.disabled=false;toast("送信できませんでした")}};
 }
 function progBlock(o){const p=Math.max(0,Math.min(100,Number(o.progress)||0)),M=MOODS[o.mood];
@@ -353,7 +360,7 @@ function logList(o,n){const l=(Array.isArray(o.log)?o.log:[]).slice(-n).reverse(
  return `<ul class="log">${l.map(e=>`<li><small>${esc(ago(e.at))}・${esc(nm(e.by))}</small><br>${e.p!=null?"<b>"+esc(e.p)+"%</b> ":""}${MOODS[e.mood]?"【"+esc(MOODS[e.mood][0])+"】":""}${esc(e.text||"")}</li>`).join("")}</ul>`}
 function workHead(o,mine){const dl=dueLabel(o.dueAt),other=mine?o.from:o.to;
  return `<h3>${esc(o.title||"作業依頼")}</h3><div class="prow" style="margin-top:6px"><span class="note">${mine?esc(nm(other))+" から":esc(nm(other))+" が担当"}</span><span class="type t-${esc(o.type)}">${esc((WTYPES[o.type]||TYPES[o.type]||["?"])[0])}</span>${o.prio&&o.prio!=="mid"?`<span class="prio ${esc(o.prio)}">${esc(PRIO[o.prio]||"")}</span>`:""}${dl?`<span class="due${dl.late?" late":""}">${esc(dl.t)}</span>`:""}</div>
- ${o.note?`<div class="meta" style="padding:6px 0 0">${esc(o.note)}</div>`:""}${o.type==="joken"&&o.cond?`<div class="meta" style="padding:4px 0 0">交換条件：${esc(o.cond)}</div>`:""}${o.type==="kanedasu"&&o.est?`<div class="meta" style="padding:4px 0 0">お礼：${yen(o.est)}</div>`:""}`}
+ ${o.note?`<div class="meta" style="padding:6px 0 0">${esc(o.note)}</div>`:""}${o.type==="joken"&&o.cond?`<div class="meta" style="padding:4px 0 0">交換条件：${esc(o.cond)}</div>`:""}${o.type==="kanedasu"&&o.est?`<div class="meta" style="padding:4px 0 0">お礼：${yen(o.est)}</div>`:""}${o.type==="orei"&&o.reward?`<div class="meta" style="padding:4px 0 0">お礼：${esc(o.reward)}${o.rewardDone?" ✓":""}</div>`:""}`}
 function subList(o,mine){const items=Array.isArray(o.items)?o.items:[],ck=checksOf(o);if(items.length<2&&!mine)return"";
  return items.map((it,i)=>mine?`<label class="chk${ck[i]?" on":""}"><input type="checkbox" data-chk="${i}" ${ck[i]?"checked":""}><span>${esc(it.name)}</span></label>`:`<div class="chk${ck[i]?" on":""}" style="cursor:default">${ck[i]?"✅":"⬜"}<span>${esc(it.name)}</span></div>`).join("")}
 function workCard(o,mine){
@@ -385,6 +392,7 @@ function workTicket(o){
  else if(!inc&&o.status==="sent")acts=`<button class="btn" data-a="cancelled">取り消す</button>`;
  else if(!inc&&o.status==="accepted")acts=`<button class="btn main" data-go="tasks">進捗を見る</button>`;
  else if(!inc&&o.status==="bought")acts=`<button class="btn main" data-a="done">確認OK${o.type==="kanedasu"&&o.total?"・お礼を払った":""}</button><button class="btn" data-redo="1">直してほしい</button>`;
+ if(inc&&o.type==="orei"&&["bought","done"].includes(o.status)&&!o.rewardDone)acts+=`<button class="btn dark" data-a="rewarddone">お礼を受け取った</button>`;
  if(!inc&&o.status==="done"&&!hasThx(o))acts+=`<button class="btn" data-thx="1">💌 感謝を伝える</button>`;
  const xl=o.status==="declined"?"お断りされました":o.status==="cancelled"?"取り消しました":"";
  const pay=(o.status==="bought"||o.status==="done")&&o.type==="kanedasu"&&o.total?`<div class="pay"><span>${inc?nm(o.from)+"から受け取るお礼":"払うお礼"}</span><span>${yen(o.total)}</span></div>`:"";
@@ -397,7 +405,7 @@ function workTicket(o){
  ${items.length>1?`<ul class="items">${items.map(i=>`<li><span>・${esc(i.name)}</span></li>`).join("")}</ul>`:""}
  <div class="meta" style="padding-top:8px">${o.note?`<div>${esc(o.note)}</div>`:""}${o.dueAt?`<div>期限：${esc(fmtDue(o.dueAt))}</div>`:""}${o.type==="kanedasu"&&o.est?`<div>お礼：${yen(o.est)}</div>`:""}<div>${esc(new Date(o.createdAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}))}${xl?"・"+xl:""}</div></div>
  ${["accepted","bought"].includes(o.status)?`<div style="padding:0 16px">${progBlock(o)}</div>`:""}
- ${J?condBox(o,inc):""}<div class="steps${x?" x":""}" style="--n:${SL.length}">${SL.map((l,i)=>`<span class="${!x&&i<=idx?"on":""}">${l}</span>`).join("")}</div>
+ ${J?condBox(o,inc):""}${o.type==="orei"?rewardBox(o,inc):""}<div class="steps${x?" x":""}" style="--n:${SL.length}">${SL.map((l,i)=>`<span class="${!x&&i<=idx?"on":""}">${l}</span>`).join("")}</div>
  ${thanksBox(o,inc)}${pay}${acts?`<div class="acts">${acts}</div>`:""}</article>`;
 }
 async function wUpdate(id,patch,logE){const o=orders.get(id);if(!o)return;const now=Date.now();
@@ -515,7 +523,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("button[data-kind
 function rHome(){
  const all=[...orders.values()].sort((a,b)=>b.createdAt-a.createdAt);
  const list=all.filter(o=>homeTab==="in"?o.to===me:o.from===me);
- const active=list.filter(o=>!["done","declined","cancelled"].includes(o.status)||(o.type==="joken"&&o.status==="done"&&!o.condDone)),past=list.filter(o=>!active.includes(o));
+ const active=list.filter(o=>!["done","declined","cancelled"].includes(o.status)||(o.type==="joken"&&o.status==="done"&&!o.condDone)||(o.type==="orei"&&o.status==="done"&&!o.rewardDone)),past=list.filter(o=>!active.includes(o));
  const cnt=t=>all.filter(o=>(t==="in"?o.to===me:o.from===me)&&!["done","declined","cancelled"].includes(o.status)).length;
  $("#v-home").innerHTML=`<div class="seg" role="group"><button data-h="in" aria-pressed="${homeTab==="in"}">届いた注文 ${cnt("in")||""}</button><button data-h="out" aria-pressed="${homeTab==="out"}">送った注文 ${cnt("out")||""}</button></div>
  ${active.length?active.map(ticket).join(""):`<div class="empty"><svg viewBox="0 0 120 120"><path d="M30 14h60v94l-10-7-10 7-10-7-10 7-10-7-10 7z" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/><path d="M42 40h36M42 54h36M42 68h20" stroke="var(--line)" stroke-width="5" stroke-linecap="round"/><circle cx="86" cy="86" r="16" fill="var(--band)" stroke="var(--ink)" stroke-width="3"/><path d="M79 86l5 5 9-10" fill="none" stroke="var(--ink)" stroke-width="3"/></svg>${homeTab==="in"?"いま届いている注文はありません":"進行中の注文はありません。「注文する」からどうぞ"}</div>`}
@@ -556,16 +564,16 @@ function rFriends(){
  ${wait.length?`<h2>フォロー中（相手の返し待ち）</h2>${wait.map(row).join("")}`:""}`;
 }
 function rSettle(){
- const open=[...orders.values()].filter(o=>o.status==="bought"&&o.type!=="kudasai");
+ const open=[...orders.values()].filter(o=>o.status==="bought"&&!free(o));
  const done=[...orders.values()].filter(o=>o.status==="done");
  let pay=0,get=0;const per={};
  for(const o of open){const a=owe(o);if(o.from===me){pay+=a;per[o.to]=(per[o.to]||0)-a}else{get+=a;per[o.from]=(per[o.from]||0)+a}}
  let treated=0,treat=0;for(const o of done.filter(o=>o.type==="kudasai")){if(o.from===me)treated++;else treat++}
- const prom=[...orders.values()].filter(o=>o.type==="joken"&&["accepted","bought","done"].includes(o.status)&&!o.condDone);
+ const prom=[...orders.values()].filter(isProm);
  resolve(Object.keys(per).concat(prom.flatMap(o=>[o.from,o.to])));
  $("#v-settle").innerHTML=`<h2 style="margin-top:4px">未精算</h2><div class="sum"><div>払う<b>${yen(pay)}</b></div><div>受け取る<b>${yen(get)}</b></div></div>
  <h2>友だちごと</h2>${Object.entries(per).map(([id,v])=>`<div class="row">${av(id)}<div class="nm">${esc(nm(id))}<small>${v>0?"受け取る":"払う"}</small></div><b style="padding-right:8px;white-space:nowrap">${yen(Math.abs(v))}</b></div>`).join("")||'<p class="note">未精算の注文はありません。</p>'}
- <h2>交換条件の約束</h2>${prom.map(o=>{const mine=o.from===me,id=mine?o.to:o.from;return `<div class="row">${av(id)}<div class="nm">${esc(o.cond||"")}<small>${mine?"あなたが"+esc(nm(id))+"に果たす":esc(nm(id))+"があなたに果たす"}</small></div></div>`}).join("")||'<p class="note">未完了の約束はありません。</p>'}
+ <h2>約束（交換条件・お礼）</h2>${prom.map(o=>{const mine=o.from===me,id=mine?o.to:o.from,R=o.type==="orei";return `<div class="row">${av(id)}<div class="nm">${R?"🎁 ":""}${esc(R?o.reward||"":o.cond||"")}<small>${mine?"あなたが"+esc(nm(id))+(R?"にお礼する":"に果たす"):esc(nm(id))+(R?"があなたにお礼する":"があなたに果たす")}</small></div></div>`}).join("")||'<p class="note">未完了の約束はありません。</p>'}
  <h2>感謝の記録</h2><div class="sum"><div>もらった感謝<b>${done.filter(o=>o.to===me&&hasThx(o)).length}回</b></div><div>送った感謝<b>${done.filter(o=>o.from===me&&hasThx(o)).length}回</b></div></div>
  <h2>おねがいっ！の記録</h2><div class="sum"><div>おごってもらった<b>${treated}回</b></div><div>おごった<b>${treat}回</b></div></div>
  <p class="note">「購入」まで進んだ注文が未精算に入り、頼んだ人が「受け取って払った」を押すと消えます。</p>`;
@@ -589,17 +597,17 @@ function confirmSheet(){
  <div class="row"><div class="nm">送り先<small>${draft.to?esc(nm(draft.to)):"まだ選んでいません"}</small></div><span class="type t-${draft.type}">${TYPES[draft.type][0]}</span></div>
  ${!draft.to?`<div class="friends">${ms.map(id=>`<button class="chip" data-to2="${esc(id)}">${esc(nm(id))}</button>`).join("")}</div>`:""}
  <ul class="items" style="padding:4px 2px">${items.map(i=>`<li><span>${i.shop&&i.shop!=="おねがい"?`<small class="note">${esc(i.shop)}｜</small>`:""}${esc(i.name)} × ${i.qty}</span><span>${i.price?yen(i.price*i.qty):"—"}</span></li>`).join("")}<li><b>目安の合計</b><b>${yen(est(items))}</b></li></ul>
- <form id="sendF"><label class="f" for="pl">どこで（任意）</label><input id="pl" maxlength="40" placeholder="例：駅前のコンビニ" value="${esc(draft.place)}">
+ <form id="sendF">${draft.type==="orei"?`<label class="f" for="rw">お礼の内容</label><input id="rw" maxlength="60" required placeholder="例：ランチおごる" value="${esc(draft.reward||"")}"><div class="presets">${OREI_P.map(t=>`<button type="button" data-rwp="${esc(t)}">${esc(t)}</button>`).join("")}</div>`:""}<label class="f" for="pl">どこで（任意）</label><input id="pl" maxlength="40" placeholder="例：駅前のコンビニ" value="${esc(draft.place)}">
  <label class="f" for="du">いつまで（任意）</label><input id="du" type="datetime-local" value="${esc(draft.due||"")}">
  <label class="f" for="wh">時間のメモ（任意）</label><input id="wh" maxlength="30" placeholder="例：帰りがけでOK" value="${esc(draft.when)}">
  <label class="f" for="nt">ひとこと（任意）</label><textarea id="nt" maxlength="200" placeholder="例：なければ別の味でもOK！">${esc(draft.note)}</textarea>
  <div class="acts" style="padding:14px 0 0"><button class="btn main" ${draft.to?"":"disabled"}>この内容で注文する</button><button type="button" class="btn" data-close>戻る</button></div></form>`);
- for(const id of ["pl","wh","nt","du"])$("#"+id).oninput=()=>{draft.place=$("#pl").value;draft.when=$("#wh").value;draft.note=$("#nt").value;draft.due=$("#du").value;saveDraft()};
- $("#sendF").onsubmit=async e=>{e.preventDefault();if(!draft.to||!items.length)return;
+ for(const id of ["pl","wh","nt","du","rw"])if($("#"+id))$("#"+id).oninput=()=>{if($("#rw"))draft.reward=$("#rw").value;draft.place=$("#pl").value;draft.when=$("#wh").value;draft.note=$("#nt").value;draft.due=$("#du").value;saveDraft()};
+ $("#sendF").onsubmit=async e=>{e.preventDefault();if(!draft.to||!items.length)return;const rew=draft.type==="orei"?String(draft.reward||"").trim().slice(0,60):"";if(draft.type==="orei"&&!rew)return toast("お礼の内容を入れてください");
   const b=e.submitter||$("#sendF .main");b.disabled=true;
   const ref=db.collection("orders").doc(),now=Date.now();
-  try{await ref.set({from:me,to:draft.to,type:draft.type,items,est:est(items),place:draft.place.trim(),when:draft.when.trim(),note:draft.note.trim(),dueAt:draft.due?(new Date(draft.due).getTime()||null):null,checks:items.map(()=>false),status:"sent",total:null,createdAt:now,updatedAt:now});
-   closeSheet();toast(nm(draft.to)+" に注文しました！");draft.cart={};draft.custom=[];draft.note="";draft.place="";draft.when="";draft.due="";saveDraft();view="home";homeTab="out";render();
+  try{await ref.set({from:me,to:draft.to,type:draft.type,items,est:est(items),place:draft.place.trim(),when:draft.when.trim(),note:draft.note.trim(),dueAt:draft.due?(new Date(draft.due).getTime()||null):null,checks:items.map(()=>false),status:"sent",total:null,createdAt:now,updatedAt:now,...(rew?{reward:rew,rewardDone:false}:{})});
+   closeSheet();toast(nm(draft.to)+" に注文しました！");draft.cart={};draft.custom=[];draft.note="";draft.place="";draft.when="";draft.due="";draft.reward="";saveDraft();view="home";homeTab="out";render();
   }catch(err){b.disabled=false;toast(err&&err.code==="quota_exceeded"?"保存できる件数の上限です":"送信できませんでした")}};
 }
 function openSheet(h){const s=$("#sheet");s.innerHTML=`<div role="dialog" aria-modal="true">${h}</div>`;s.hidden=false}
@@ -634,12 +642,14 @@ document.addEventListener("click",e=>{
  if(t.dataset.f){if(db&&me)toggleFollow(t.dataset.f);return}
  if(t.id==="cartBtn"){confirmSheet();return}
  if(t.dataset.pre){$("#cd").value=t.dataset.pre;return}
+ if(t.dataset.rwp){const el=$("#rw")||$("#wrw");if(el){el.value=t.dataset.rwp;el.dispatchEvent(new Event("input"))}return}
  if(t.dataset.a){const id=t.closest(".tk").dataset.id,a=t.dataset.a,o=orders.get(id);
   if(a==="buy")return buySheet(id);if(a==="done"&&o&&o.from===me)return thanksSheet(id,true);if(a==="cond")return condSheet(id);
   t.disabled=true;
   if(a==="agree")setStatus(id,"accepted",{agreedAt:Date.now()});
   else if(a==="reject")setStatus(id,"sent",{condRejected:true,lastCond:o.cond||"",cond:""});
   else if(a==="conddone")setStatus(id,o.status,{condDone:true});
+  else if(a==="rewarddone"){db.doc("orders/"+id).update({rewardDone:true,updatedAt:Date.now()}).then(()=>toast("お礼を受け取りました")).catch(()=>{t.disabled=false;toast("更新できませんでした")})}
    else{setStatus(id,a);if(a==="accepted")toast("タスクに追加しました");}return}
 });
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet"&&!($("#nameF")&&!myName))closeSheet()});
