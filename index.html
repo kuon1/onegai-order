@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>おねがいオーダー</title>
-<meta name="claude:search" content="おねがいオーダーは、フレンドコードで相互フォローした友だち同士で、おつかいやお願いを注文し合えるモバイルオーダー風アプリ。ファミリーマート・セブン-イレブン・ローソン・スーパー・ドン・キホーテ・ダイソー・Seriaのメニューから品物を選んでカートに入れ（よく買う物はお気に入り登録）、「くださいっ！」「くださいっ！(条件付き)」「割り勘」「金は出す！」から選んで送信します。条件付きでは受け取った相手が交換条件を出し、頼んだ側がOKすると成立します。届いた注文は受付・購入・受け取りまで注文番号つきのチケットで進み、精算タブで貸し借りが分かります。黄色い注文票のような見た目です。">
+<meta name="claude:search" content="おねがいオーダーは、引き受けたおねがいをチェックリスト付きのタスクで管理できる、フレンドコードで相互フォローした友だち同士で、おつかいやお願いを注文し合えるモバイルオーダー風アプリ。ファミリーマート・セブン-イレブン・ローソン・スーパー・ドン・キホーテ・ダイソー・Seriaのメニューから品物を選んでカートに入れ（よく買う物はお気に入り登録）、「くださいっ！」「くださいっ！(条件付き)」「割り勘」「金は出す！」から選んで送信します。条件付きでは受け取った相手が交換条件を出し、頼んだ側がOKすると成立します。届いた注文は受付・購入・受け取りまで注文番号つきのチケットで進み、精算タブで貸し借りが分かります。黄色い注文票のような見た目です。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
@@ -30,8 +30,8 @@ main{max-width:640px;margin:0 auto;padding:16px max(4vw,14px)}
 h2{font-size:22px;margin:22px 0 10px;font-weight:800}
 .note{font-size:13px;color:var(--mut)}
 .banner{background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:14px;margin:10px 0}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);border-top:2px solid var(--ink);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav.tabs button{border-radius:0;padding:8px 2px;font-size:13px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative;color:var(--mut)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:2px solid var(--ink);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav.tabs button{border-radius:0;padding:8px 0;font-size:12px;white-space:nowrap;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:2px;position:relative;color:var(--mut)}
 nav.tabs button[aria-current=page]{color:var(--ink);background:var(--band)}
 nav.tabs svg{width:24px;height:24px}
 .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--red);color:#fff;font-size:12px;border-radius:99px;padding:0 6px;line-height:18px}
@@ -84,6 +84,15 @@ nav.tabs svg{width:24px;height:24px}
 .mh{display:flex;align-items:center;justify-content:space-between;gap:8px}.mh h2{margin-bottom:4px}
 .star{width:40px;min-height:44px;font-size:22px;color:var(--red);flex:none;margin-left:-8px}
 details.note a{color:inherit;overflow-wrap:anywhere}details.note summary{cursor:pointer;min-height:32px}
+.task{background:var(--card);border-radius:18px;margin:12px 0;padding:14px 16px;box-shadow:0 0 0 2px var(--ink)}
+.task.late{box-shadow:0 0 0 3px var(--red)}
+.task h3{margin:0;font-size:18px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.due{font-size:13px;font-weight:800;padding:2px 10px;border-radius:99px;background:var(--band);color:#1d1a12;white-space:nowrap}
+.due.late{background:var(--red);color:#fff}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line);cursor:pointer}
+.chk input{width:24px;height:24px;min-height:0;accent-color:var(--red);flex:none}
+.chk.on span{text-decoration:line-through;color:var(--mut)}
+.bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--red)}
 .add2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
 .code{font-size:28px;font-weight:800;letter-spacing:.12em;font-variant-numeric:tabular-nums}
 .add{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:6px;margin-top:10px}
@@ -110,6 +119,7 @@ label.f{display:block;font-size:14px;font-weight:800;margin:10px 0 4px}
 <main>
 <div id="status" class="banner">読み込み中…</div>
 <section id="v-home"></section>
+<section id="v-tasks" hidden></section>
 <section id="v-order" hidden></section>
 <section id="v-friends" hidden><div id="mecard"></div><h2>フレンドコードで追加</h2><form class="add2" id="codeF"><input id="q" placeholder="例：K7QX2M" aria-label="相手のフレンドコード" autocomplete="off" autocapitalize="characters" maxlength="12"><button class="btn dark">さがす</button></form><div id="hits"></div><div id="flist"></div></section>
 <section id="v-setup" hidden></section>
@@ -118,6 +128,7 @@ label.f{display:block;font-size:14px;font-weight:800;margin:10px 0 4px}
 <div class="cart" id="cart" hidden><button id="cartBtn"></button></div>
 <nav class="tabs" aria-label="メニュー">
 <button data-v="home" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h14v18l-2.3-1.6L14.3 21 12 19.4 9.7 21l-2.4-1.6L5 21z"/><path d="M9 8h6M9 12h6"/></svg>注文票<span class="badge" id="bdg" hidden></span></button>
+<button data-v="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m8 9 1.5 1.5L12 8M8 15l1.5 1.5L12 14M14 9.5h3M14 15.5h3"/></svg>タスク<span class="badge" id="tbdg" hidden></span></button>
 <button data-v="order"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4h2l2.4 11h11L21 7H6.2"/><circle cx="9" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></svg>注文する</button>
 <button data-v="friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14.8c1.8.7 3 2.4 3.5 5.2"/></svg>フレンド</button>
 <button data-v="settle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M8.5 7.5 12 12l3.5-4.5M8 12.5h8M8 15.5h8M12 12v6"/></svg>精算</button>
@@ -174,10 +185,11 @@ const est=items=>items.reduce((s,i)=>s+i.price*i.qty,0);
 /* ---------- render ---------- */
 function render(){
  for(const b of document.querySelectorAll("nav.tabs button"))b.dataset.v===view?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current");
- for(const v of ["home","order","friends","settle"])$("#v-"+v).hidden=v!==view;
+ for(const v of ["home","tasks","order","friends","settle"])$("#v-"+v).hidden=v!==view;
  if(view==="home"){unread=0}
  $("#bdg").hidden=!unread;$("#bdg").textContent=unread;
- ({home:rHome,order:rOrder,friends:rFriends,settle:rSettle})[view]();
+ ({home:rHome,tasks:rTasks,order:rOrder,friends:rFriends,settle:rSettle})[view]();
+ const nt=myTasks().length;$("#tbdg").hidden=!nt;$("#tbdg").textContent=nt;
  const items=cartItems();$("#cart").hidden=!(view==="order"&&items.length);
  $("#cartBtn").innerHTML=`<span>${items.reduce((s,i)=>s+i.qty,0)}点・目安 ${yen(est(items))}</span><span>注文内容を確認 →</span>`;
 }
@@ -200,7 +212,7 @@ function ticket(o){
  <div class="who">${inc?"<span class='note'>注文が届きました</span><br><b>"+esc(nm(o.from))+"</b> から":"<b>"+esc(nm(o.to))+"</b> へ注文"}</div>
  <span class="type t-${esc(o.type)}">${esc((TYPES[o.type]||["?"])[0])}</span></div>
  <div class="perf"></div><ul class="items">${items}</ul>
- <div class="meta">${o.place?`<div>場所：${esc(o.place)}</div>`:""}${o.when?`<div>いつまで：${esc(o.when)}</div>`:""}${o.note?`<div>ひとこと：${esc(o.note)}</div>`:""}<div>目安 ${yen(o.est)}・${esc(new Date(o.createdAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}))}${xl?"・"+xl:""}</div></div>
+ <div class="meta">${o.place?`<div>場所：${esc(o.place)}</div>`:""}${o.dueAt?`<div>期限：${esc(fmtDue(o.dueAt))}</div>`:""}${o.when?`<div>時間：${esc(o.when)}</div>`:""}${o.note?`<div>ひとこと：${esc(o.note)}</div>`:""}<div>目安 ${yen(o.est)}・${esc(new Date(o.createdAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}))}${xl?"・"+xl:""}</div></div>
  ${J?condBox(o,inc):""}<div class="steps${x?" x":""}" style="--n:${SL.length}">${SL.map((l,i)=>`<span class="${!x&&i<=idx?"on":""}">${l}</span>`).join("")}</div>
  ${pay}${acts?`<div class="acts">${acts}</div>`:""}</article>`;
 }
@@ -218,6 +230,42 @@ function condSheet(id){
  <div class="acts" style="padding:14px 0 0"><button class="btn main">この条件を送る</button><button type="button" class="btn" data-close>やめる</button></div></form>`);
  $("#condF").onsubmit=e=>{e.preventDefault();const c=$("#cd").value.trim();if(!c)return;closeSheet();setStatus(id,"proposed",{cond:c,condRejected:false})};
 }
+const fmtDue=t=>new Date(t).toLocaleString("ja-JP",{month:"numeric",day:"numeric",weekday:"short",hour:"2-digit",minute:"2-digit"});
+function dueLabel(t){if(!t)return null;const d=t-Date.now(),h=d/36e5;
+ if(d<0)return {t:"期限切れ "+fmtDue(t),late:true};
+ if(h<1)return {t:"あと"+Math.max(1,Math.round(d/6e4))+"分",late:false};
+ if(h<24)return {t:"あと"+Math.round(h)+"時間（"+new Date(t).toLocaleTimeString("ja-JP",{hour:"2-digit",minute:"2-digit"})+"）",late:false};
+ return {t:fmtDue(t)+"まで",late:false}}
+const byDue=(a,b)=>(a.dueAt||9e15)-(b.dueAt||9e15)||a.createdAt-b.createdAt;
+const myTasks=()=>[...orders.values()].filter(o=>o.to===me&&o.status==="accepted").sort(byDue);
+const myPromises=()=>[...orders.values()].filter(o=>o.from===me&&o.type==="joken"&&["accepted","bought","done"].includes(o.status)&&!o.condDone);
+function checksOf(o){const n=Array.isArray(o.items)?o.items.length:0,c=Array.isArray(o.checks)?o.checks:[];return Array.from({length:n},(_,i)=>!!c[i])}
+function taskCard(o,mine){
+ const items=Array.isArray(o.items)?o.items:[],ck=checksOf(o),done=ck.filter(Boolean).length,dl=dueLabel(o.dueAt),other=mine?o.from:o.to;
+ return `<div class="task${dl&&dl.late?" late":""}" data-id="${esc(o.id)}"><h3>${mine?esc(nm(other))+" のおねがい":esc(nm(other))+" が対応中"}<span class="type t-${esc(o.type)}">${esc((TYPES[o.type]||["?"])[0])}</span>${dl?`<span class="due${dl.late?" late":""}">${esc(dl.t)}</span>`:""}</h3>
+ <div class="meta" style="padding:6px 0 0">${o.place?`<div>場所：${esc(o.place)}</div>`:""}${o.when?`<div>時間：${esc(o.when)}</div>`:""}${o.note?`<div>ひとこと：${esc(o.note)}</div>`:""}${o.type==="joken"&&o.cond?`<div>交換条件：${esc(o.cond)}</div>`:""}</div>
+ <div class="bar" aria-label="進み具合"><i style="width:${items.length?Math.round(done/items.length*100):0}%"></i></div><div class="note">${done} / ${items.length} 完了</div>
+ ${items.map((it,i)=>mine?`<label class="chk${ck[i]?" on":""}"><input type="checkbox" data-chk="${i}" ${ck[i]?"checked":""}><span>${it.shop&&it.shop!=="おねがい"?`<small class="note">${esc(it.shop)}｜</small>`:""}${esc(it.name)} × ${esc(it.qty)}</span></label>`:`<div class="chk${ck[i]?" on":""}" style="cursor:default">${ck[i]?"✅":"⬜"}<span>${esc(it.name)} × ${esc(it.qty)}</span></div>`).join("")}
+ ${mine?`<div class="acts" style="padding:12px 0 0"><button class="btn main" data-tbuy="1">買えた・できた</button></div>`:""}</div>`;
+}
+function rTasks(){
+ const ts=myTasks(),wait=[...orders.values()].filter(o=>o.from===me&&o.status==="accepted").sort(byDue),pr=myPromises();
+ const fin=[...orders.values()].filter(o=>o.to===me&&["bought","done"].includes(o.status)).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,10);
+ resolve(ts.concat(wait,pr,fin).flatMap(o=>[o.from,o.to]));
+ $("#v-tasks").innerHTML=`<h2 style="margin-top:4px">やること ${ts.length}</h2>
+ ${ts.map(o=>taskCard(o,true)).join("")||'<p class="note">いま引き受けているおねがいはありません。届いた注文で「受ける！」を押すと、ここに追加されます。</p>'}
+ ${pr.length?`<h2>果たす約束</h2>${pr.map(o=>`<div class="row"><div class="nm">${esc(o.cond||"")}<small>${esc(nm(o.to))}との交換条件・相手が「条件を果たしてもらった」を押すと完了</small></div></div>`).join("")}`:""}
+ ${wait.length?`<h2>頼んでいるもの</h2>${wait.map(o=>taskCard(o,false)).join("")}`:""}
+ ${fin.length?`<h2>完了したおねがい</h2>${fin.map(o=>`<div class="row"><div class="nm">${esc(nm(o.from))} のおねがい<small>${esc((Array.isArray(o.items)?o.items:[]).map(i=>i.name).join("、"))}・${o.status==="done"?"受け取り済み":"購入済み"}</small></div><span>✅</span></div>`).join("")}`:""}`;
+}
+async function toggleCheck(id,i,on){
+ const o=orders.get(id);if(!o)return;const ck=checksOf(o);ck[i]=on;
+ orders.set(id,Object.assign({},o,{checks:ck}));render();
+ try{await db.doc("orders/"+id).update({checks:ck,updatedAt:Date.now()})}catch(e){orders.set(id,o);render();toast("チェックを保存できませんでした")}
+}
+document.addEventListener("change",e=>{const c=e.target.closest("[data-chk]");if(!c)return;toggleCheck(c.closest(".task").dataset.id,Number(c.dataset.chk),c.checked)});
+document.addEventListener("click",e=>{const b=e.target.closest("[data-tbuy]");if(!b)return;const id=b.closest(".task").dataset.id,o=orders.get(id);
+ const ck=checksOf(o);if(ck.length&&!ck.every(Boolean)&&!b.dataset.sure){b.dataset.sure="1";b.textContent="未チェックがあります。それでも完了";return}buySheet(id)});
 function rHome(){
  const all=[...orders.values()].sort((a,b)=>b.createdAt-a.createdAt);
  const list=all.filter(o=>homeTab==="in"?o.to===me:o.from===me);
@@ -293,15 +341,16 @@ function confirmSheet(){
  ${!draft.to?`<div class="friends">${ms.map(id=>`<button class="chip" data-to2="${esc(id)}">${esc(nm(id))}</button>`).join("")}</div>`:""}
  <ul class="items" style="padding:4px 2px">${items.map(i=>`<li><span>${i.shop&&i.shop!=="おねがい"?`<small class="note">${esc(i.shop)}｜</small>`:""}${esc(i.name)} × ${i.qty}</span><span>${i.price?yen(i.price*i.qty):"—"}</span></li>`).join("")}<li><b>目安の合計</b><b>${yen(est(items))}</b></li></ul>
  <form id="sendF"><label class="f" for="pl">どこで（任意）</label><input id="pl" maxlength="40" placeholder="例：駅前のコンビニ" value="${esc(draft.place)}">
- <label class="f" for="wh">いつまで（任意）</label><input id="wh" maxlength="30" placeholder="例：19時までに" value="${esc(draft.when)}">
+ <label class="f" for="du">いつまで（任意）</label><input id="du" type="datetime-local" value="${esc(draft.due||"")}">
+ <label class="f" for="wh">時間のメモ（任意）</label><input id="wh" maxlength="30" placeholder="例：帰りがけでOK" value="${esc(draft.when)}">
  <label class="f" for="nt">ひとこと（任意）</label><textarea id="nt" maxlength="200" placeholder="例：なければ別の味でもOK！">${esc(draft.note)}</textarea>
  <div class="acts" style="padding:14px 0 0"><button class="btn main" ${draft.to?"":"disabled"}>この内容で注文する</button><button type="button" class="btn" data-close>戻る</button></div></form>`);
- for(const id of ["pl","wh","nt"])$("#"+id).oninput=()=>{draft.place=$("#pl").value;draft.when=$("#wh").value;draft.note=$("#nt").value;saveDraft()};
+ for(const id of ["pl","wh","nt","du"])$("#"+id).oninput=()=>{draft.place=$("#pl").value;draft.when=$("#wh").value;draft.note=$("#nt").value;draft.due=$("#du").value;saveDraft()};
  $("#sendF").onsubmit=async e=>{e.preventDefault();if(!draft.to||!items.length)return;
   const b=e.submitter||$("#sendF .main");b.disabled=true;
   const ref=db.collection("orders").doc(),now=Date.now();
-  try{await ref.set({from:me,to:draft.to,type:draft.type,items,est:est(items),place:draft.place.trim(),when:draft.when.trim(),note:draft.note.trim(),status:"sent",total:null,createdAt:now,updatedAt:now});
-   closeSheet();toast(nm(draft.to)+" に注文しました！");draft.cart={};draft.custom=[];draft.note="";draft.place="";draft.when="";saveDraft();view="home";homeTab="out";render();
+  try{await ref.set({from:me,to:draft.to,type:draft.type,items,est:est(items),place:draft.place.trim(),when:draft.when.trim(),note:draft.note.trim(),dueAt:draft.due?(new Date(draft.due).getTime()||null):null,checks:items.map(()=>false),status:"sent",total:null,createdAt:now,updatedAt:now});
+   closeSheet();toast(nm(draft.to)+" に注文しました！");draft.cart={};draft.custom=[];draft.note="";draft.place="";draft.when="";draft.due="";saveDraft();view="home";homeTab="out";render();
   }catch(err){b.disabled=false;toast(err&&err.code==="quota_exceeded"?"保存できる件数の上限です":"送信できませんでした")}};
 }
 function openSheet(h){const s=$("#sheet");s.innerHTML=`<div role="dialog" aria-modal="true">${h}</div>`;s.hidden=false}
@@ -342,7 +391,7 @@ document.addEventListener("click",e=>{
   if(a==="agree")setStatus(id,"accepted",{agreedAt:Date.now()});
   else if(a==="reject")setStatus(id,"sent",{condRejected:true,lastCond:o.cond||"",cond:""});
   else if(a==="conddone")setStatus(id,o.status,{condDone:true});
-  else setStatus(id,a);return}
+   else{setStatus(id,a);if(a==="accepted")toast("タスクに追加しました");}return}
 });
 $("#sheet").addEventListener("click",e=>{if(e.target.id==="sheet"&&!($("#nameF")&&!myName))closeSheet()});
 document.addEventListener("submit",e=>{if(e.target.id!=="addF")return;e.preventDefault();
@@ -386,7 +435,7 @@ function parseCfg(t){const m=String(t||"").match(/\{[\s\S]*\}/);if(!m)return nul
  try{return JSON.parse(m[0])}catch(e){}
  try{return JSON.parse(m[0].replace(/([{,]\s*)([A-Za-z_]\w*)\s*:/g,'$1"$2":').replace(/'/g,'"').replace(/,\s*}/g,"}"))}catch(e){return null}}
 function setupScreen(){
- for(const v of ["home","order","friends","settle"])$("#v-"+v).hidden=true;$("nav.tabs").hidden=true;$("#status").hidden=true;
+ for(const v of ["home","tasks","order","friends","settle"])$("#v-"+v).hidden=true;$("nav.tabs").hidden=true;$("#status").hidden=true;
  const el=$("#v-setup");el.hidden=false;
  el.innerHTML=`<h2 style="margin-top:4px">はじめの設定（管理者だけ）</h2><p>このアプリはまだ Firebase につながっていません。Firebase コンソールの「プロジェクトの設定 → マイアプリ」にある <b>firebaseConfig</b> をそのまま貼り付けてください。</p>
  <form id="cfgF"><textarea id="cfgT" style="min-height:160px" placeholder='const firebaseConfig = { apiKey: "…", authDomain: "…", projectId: "…", appId: "…" };'></textarea><div class="acts" style="padding:12px 0 0"><button class="btn main">つなぐ</button></div></form>
@@ -394,7 +443,7 @@ function setupScreen(){
  $("#cfgF").onsubmit=e=>{e.preventDefault();const c=parseCfg($("#cfgT").value);if(!c||!c.apiKey||!c.projectId)return toast("apiKey と projectId が見つかりません");try{localStorage.setItem("onegai-fbconfig",JSON.stringify(c))}catch(err){}location.reload()};
 }
 function loginScreen(){
- for(const v of ["home","order","friends","settle"])$("#v-"+v).hidden=true;$("nav.tabs").hidden=true;$("#status").hidden=true;
+ for(const v of ["home","tasks","order","friends","settle"])$("#v-"+v).hidden=true;$("nav.tabs").hidden=true;$("#status").hidden=true;
  const el=$("#v-setup");el.hidden=false;
  el.innerHTML=`<h2 style="margin-top:4px">ようこそ</h2><p>友だちとおつかい・お願いを注文し合うアプリです。はじめ方を選んでください。</p>
  <div class="acts" style="padding:0;flex-direction:column;align-items:stretch"><button class="btn main" id="gIn">Google でログイン</button><button class="btn" id="aIn">ゲストではじめる</button></div>
@@ -423,7 +472,7 @@ async function start(u){
    if(v.from!==me&&v.to!==me)continue;const prev=orders.get(d.id);orders.set(d.id,v);
    if(!inc&&prev&&v.status==="proposed"&&(prev.status!=="proposed"||prev.cond!==v.cond)){toast(nm(v.to)+"から条件が届きました");notify(nm(v.to)+"から交換条件が届きました");if(view!=="home")unread++}
    if(!inc&&prev&&prev.status!==v.status&&["accepted","declined","bought"].includes(v.status)&&v.type!=="joken"||(!inc&&prev&&v.type==="joken"&&prev.status!==v.status&&["declined","bought"].includes(v.status))){const m={accepted:"注文を受けてくれました",declined:"注文がお断りされました",bought:"買えたそうです！"}[v.status];toast(nm(v.to)+"："+m);notify(nm(v.to)+"："+m)}
-   if(inc&&prev&&v.type==="joken"&&prev.status==="proposed"&&v.status==="accepted"){toast("交換条件が成立しました！");notify("交換条件が成立しました")}
+   if(inc&&prev&&v.type==="joken"&&prev.status==="proposed"&&v.status==="accepted"){toast("交換条件が成立！タスクに追加しました");notify("交換条件が成立しました")}
    if(inc&&prev&&v.type==="joken"&&prev.status==="proposed"&&v.status==="sent")toast("条件が断られました。別の条件を出せます");
    if(inc&&!seenIn.has(d.id)){seenIn.add(d.id);if(!firstIn&&v.status==="sent"){resolve([v.from]);toast("注文が届きました！");notify(nm(v.from)+"から注文が届きました");if(view!=="home")unread++}}
   }
