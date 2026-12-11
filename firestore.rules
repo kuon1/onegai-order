@@ -53,7 +53,7 @@ service cloud.firestore {
       allow update: if signedIn()
         && (resource.data.from == me() || resource.data.to == me())
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'updatedAt', 'total', 'cond', 'condRejected', 'lastCond', 'agreedAt', 'condDone', 'checks', 'progress', 'mood', 'log', 'lastUpdateAt', 'pingAt']);
+             .hasOnly(['status', 'updatedAt', 'total', 'cond', 'condRejected', 'lastCond', 'agreedAt', 'condDone', 'checks', 'progress', 'mood', 'log', 'lastUpdateAt', 'pingAt', 'thanks']);
       allow delete: if false;
     }
   }
