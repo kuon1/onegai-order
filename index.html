@@ -112,6 +112,12 @@ details.note a{color:inherit;overflow-wrap:anywhere}details.note summary{cursor:
 .stamps button span{display:block;font-size:26px;line-height:1.2}.stamps button[aria-pressed=true]{border-color:var(--ink);background:var(--band);color:var(--ink)}
 .thx{margin:0 16px 12px;padding:12px;border-radius:14px;background:#fff0f5;border:2px solid var(--pink);display:flex;gap:10px;align-items:center;color:#1d1a12}
 .thx .em{font-size:38px;line-height:1}.thx b{display:block;font-size:13px;color:#c2255c}.thx p{margin:4px 0 0;overflow-wrap:anywhere}
+.kc{background:linear-gradient(135deg,#ffe3ee,#fff4c2);color:#1d1a12;border-radius:18px;padding:14px;margin:4px 0 8px;border:2px solid #1d1a12}
+.kc .lv{font-size:13px;font-weight:800}.kc .tt{font-size:22px;font-weight:800;margin:2px 0}.kc .bar{background:#fff;margin:8px 0 4px}.kc .bar i{background:#ff5c8a}
+.kc small{color:#5b5242;font-size:13px}.kc .btn{background:#fff;color:#1d1a12}
+.bdg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.bdg div{border:2px solid var(--line);border-radius:12px;padding:8px;font-size:13px}.bdg div b{display:block;font-size:14px}.bdg .off{opacity:.45}
+.res{border-top:1px dashed var(--line);padding:10px 0}.res b{display:block}.res p{margin:4px 0}.res a{font-size:13px;color:var(--blue);overflow-wrap:anywhere}
+.titles{list-style:none;padding:0;margin:0;font-size:14px}.titles li{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line)}.titles .off{color:var(--mut)}
 .add2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
 .code{font-size:28px;font-weight:800;letter-spacing:.12em;font-variant-numeric:tabular-nums}
 .add{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:6px;margin-top:10px}
@@ -273,7 +279,7 @@ function rTasks(){
  const ts=myTasks(),wait=[...orders.values()].filter(o=>o.from===me&&o.status==="accepted").sort(byDue),pr=myPromises();
  const fin=[...orders.values()].filter(o=>o.to===me&&["bought","done"].includes(o.status)).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,10);
  resolve(ts.concat(wait,pr,fin).flatMap(o=>[o.from,o.to]));
- $("#v-tasks").innerHTML=`<h2 style="margin-top:4px">やること ${ts.length}</h2>
+ $("#v-tasks").innerHTML=`${kindCard()}<h2>やること ${ts.length}</h2>
  ${ts.map(o=>isWork(o)?workCard(o,true):taskCard(o,true)).join("")||'<p class="note">いま引き受けているおねがいはありません。届いた注文で「受ける！」を押すと、ここに追加されます。</p>'}
  ${pr.length?`<h2>果たす約束</h2>${pr.map(o=>`<div class="row"><div class="nm">${esc(o.cond||"")}<small>${esc(nm(o.to))}との交換条件・相手が「条件を果たしてもらった」を押すと完了</small></div></div>`).join("")}`:""}
  ${wait.length?`<h2>頼んでいるもの</h2>${wait.map(o=>isWork(o)?workCard(o,false):taskCard(o,false)).join("")}`:""}
@@ -444,6 +450,46 @@ function thanksSheet(id,complete){const o=orders.get(id);if(!o)return;let st=0;
   closeSheet();$("#sheet").onclick=null;orders.set(id,Object.assign({},o,{thanks},complete?{status:"done"}:{}));render();
   if(complete)await setStatus(id,"done",{thanks});else{try{await db.doc("orders/"+id).update({thanks,updatedAt:Date.now()})}catch(err){orders.set(id,o);render();return toast("送れませんでした")}}
   toast("💌 感謝を送りました")}}
+/* ---------- 親切心レベル ---------- */
+const TITLES=[[1,"親切のたまご"],[2,"はじめの一歩"],[3,"ちょっとした助っ人"],[5,"頼れるご近所さん"],[7,"気がきく人"],[10,"みんなの味方"],[13,"縁の下の力持ち"],[16,"親切の達人"],[20,"やさしさマイスター"],[25,"親切の伝道師"],[30,"歩くやさしさ"],[40,"伝説のお人好し"],[50,"親切心の化身"]];
+const XPR={task:10,work:5,free:5,thx:5,sent:2};
+function kindStats(){const st={xp:0,tasks:0,shop:0,work:0,free:0,thxGot:0,thxSent:0,people:new Set(),per:{}};
+ for(const o of orders.values()){
+  if(o.to===me&&["bought","done"].includes(o.status)){st.tasks++;st.xp+=XPR.task;st.people.add(o.from);st.per[o.from]=(st.per[o.from]||0)+1;
+   if(isWork(o)){st.work++;st.xp+=XPR.work}else st.shop++;
+   if(o.type==="kudasai"){st.free++;st.xp+=XPR.free}
+   if(hasThx(o)){st.thxGot++;st.xp+=XPR.thx}}
+  if(o.from===me&&hasThx(o)){st.thxSent++;st.xp+=XPR.sent}}
+ let lv=1,rest=st.xp,need=20;while(rest>=need){rest-=need;lv++;need=20+10*(lv-1)}
+ st.lv=lv;st.cur=rest;st.need=need;st.title=TITLES.filter(t=>t[0]<=lv).pop()[1];st.next=TITLES.find(t=>t[0]>lv)||null;st.best=Math.max(0,...Object.values(st.per));return st}
+const BADGES=[["🌱","はじめての親切","おねがいを1回こなす",s=>s.tasks>=1],["🛍️","おつかい名人","お買いものを10回",s=>s.shop>=10],["💼","仕事人","作業依頼を5回",s=>s.work>=5],["🎁","太っ腹","「くださいっ！」に5回応える",s=>s.free>=5],["💌","感謝コレクター","感謝を10回もらう",s=>s.thxGot>=10],["🙏","感謝上手","感謝を10回送る",s=>s.thxSent>=10],["🤝","頼れる相棒","同じ人を10回助ける",s=>s.best>=10],["🌈","みんなの味方","5人以上を助ける",s=>s.people.size>=5]];
+const RESEARCH=[
+ ["幸福感が上がる","27件の研究・約4,000人を統合したメタ分析で、親切な行動をすると本人の幸福感が上がることが確認されました（効果は小〜中程度）。","Curry ほか（2018）Journal of Experimental Social Psychology","https://ox.ac.uk/node/512686"],
+ ["数えるだけでも幸せに","日本の大学生を対象にした研究で、自分がした親切を1週間数えるだけで幸福感が高まりました。このレベル表示も、あなたの親切を数える仕組みです。","大竹恵子ほか（2006）Journal of Happiness Studies","https://link.springer.com/doi/10.1007/s10902-005-3650-z"],
+ ["人のためのお金は満足度が高い","自分のためより他人のためにお金を使った人のほうが、その日の幸福感が高くなりました（2022年の追試でも確認）。","Dunn・Aknin・Norton（2008）Science","https://pmc.ncbi.nlm.nih.gov/articles/PMC9451075/"],
+ ["ストレスから体を守る","846人を追跡した研究で、買い物・送迎・家事などで人を手伝っていた人は、ストレスが多くても死亡リスクの上昇が見られませんでした。","Poulin ほか（2013）American Journal of Public Health","https://pubmed.ncbi.nlm.nih.gov/23327269/"],
+ ["職場でも親切は広がる","スペインの職場で111人が4週間参加した実験で、親切をした人も受けた人も幸福感が上がり、受けた人はほかの人へ親切を広げました。","Chancellor ほか（2018）Emotion","https://pubmed.ncbi.nlm.nih.gov/28581323/"],
+ ["思っている以上に喜ばれている","親切をする側は相手の喜びを低く見積もりがち。実際の相手はもっと喜んでいて、その後ほかの人にも親切にしやすくなりました。","Kumar・Epley（2022）Journal of Experimental Psychology: General","https://pubmed.ncbi.nlm.nih.gov/35980709/"]];
+function kindCard(){const k=kindStats();
+ return `<div class="kc"><div class="lv">親切心 Lv.${k.lv}</div><div class="tt">${esc(k.title)}</div><div class="bar"><i style="width:${Math.round(k.cur/k.need*100)}%"></i></div>
+ <small>次のレベルまで あと${k.need-k.cur}pt${k.next?`・Lv.${k.next[0]}で「${esc(k.next[1])}」`:""}</small>
+ <div class="acts" style="padding:10px 0 0"><button class="btn" data-kind="1">称号と親切のメリット</button></div></div>`}
+function kindSheet(){const k=kindStats();
+ openSheet(`<h2 style="margin-top:0">親切心 Lv.${k.lv}「${esc(k.title)}」</h2>
+ <div class="sum"><div>こなしたおねがい<b>${k.tasks}回</b></div><div>もらった感謝<b>${k.thxGot}回</b></div></div>
+ <p class="note">ポイント：おねがいを完了 +${XPR.task}／作業依頼 +${XPR.work}／「くださいっ！」に応える +${XPR.free}／感謝をもらう +${XPR.thx}／感謝を送る +${XPR.sent}</p>
+ <h2>バッジ</h2><div class="bdg">${BADGES.map(([e,n,d,f])=>`<div class="${f(k)?"":"off"}"><b>${e} ${esc(n)}</b>${esc(d)}</div>`).join("")}</div>
+ <h2>称号</h2><ul class="titles">${TITLES.map(([l,t])=>`<li class="${l<=k.lv?"":"off"}"><span>${l<=k.lv?"🏅":"🔒"} ${esc(t)}</span><span>Lv.${l}</span></li>`).join("")}</ul>
+ <h2>親切をするとどうなる？（研究より）</h2>${RESEARCH.map(([h,b,c,u])=>`<div class="res"><b>${esc(h)}</b><p>${esc(b)}</p><a href="${esc(u)}" target="_blank" rel="noopener">${esc(c)}</a></div>`).join("")}
+ <p class="note">効果の大きさは研究によって差があり、無理をすると逆効果になることもあります。できる範囲の親切で十分です。</p>
+ <div class="acts" style="padding:8px 0 0"><button class="btn main" data-close>閉じる</button></div>`)}
+let ldIn=false,ldOut=false;
+function checkLevel(){if(!me||!ldIn||!ldOut)return;const k=kindStats(),key="onegai-lv-"+me,old=Number(localStorage.getItem(key)||0);
+ if(old&&k.lv>old&&!$("#sheet").hidden)return;
+ try{localStorage.setItem(key,String(k.lv))}catch(e){}
+ if(old&&k.lv>old&&$("#sheet").hidden){const nt=TITLES.find(t=>t[0]>old&&t[0]<=k.lv);
+  openSheet(`<div style="text-align:center"><div style="font-size:64px;line-height:1.1">${nt?"🏅":"🎉"}</div><p class="note" style="margin:6px 0 0">親切心がレベルアップ！</p><h2 style="margin:4px 0">Lv.${old} → Lv.${k.lv}</h2>${nt?`<p style="font-size:20px;font-weight:800;margin:6px 0">新しい称号「${esc(k.title)}」</p>`:`<p>いまの称号「${esc(k.title)}」</p>`}<p class="note">人のための行動は、自分の幸福感も上げることがわかっています。</p><div class="acts" style="justify-content:center"><button class="btn main" data-close>やった！</button></div></div>`)}}
+document.addEventListener("click",e=>{const b=e.target.closest("button[data-kind]");if(b)kindSheet()});
 function rHome(){
  const all=[...orders.values()].sort((a,b)=>b.createdAt-a.createdAt);
  const list=all.filter(o=>homeTab==="in"?o.to===me:o.from===me);
@@ -534,7 +580,7 @@ function confirmSheet(){
   }catch(err){b.disabled=false;toast(err&&err.code==="quota_exceeded"?"保存できる件数の上限です":"送信できませんでした")}};
 }
 function openSheet(h){const s=$("#sheet");s.innerHTML=`<div role="dialog" aria-modal="true">${h}</div>`;s.hidden=false}
-function closeSheet(){$("#sheet").hidden=true;$("#sheet").innerHTML=""}
+function closeSheet(){$("#sheet").hidden=true;$("#sheet").innerHTML="";setTimeout(checkLevel,400)}
 async function toggleFav(k){
  if(!db||!me)return toast("サインインするとお気に入りを保存できます");
  const i=k.indexOf("/"),shop=k.slice(0,i),name=k.slice(i+1),cur=favs.slice();
@@ -667,8 +713,9 @@ async function start(u){
    if(inc&&prev&&v.type==="joken"&&prev.status==="proposed"&&v.status==="sent")toast("条件が断られました。別の条件を出せます");
    if(inc&&!seenIn.has(d.id)){seenIn.add(d.id);if(!firstIn&&v.status==="sent"){resolve([v.from]);toast(isWork(v)?"作業依頼が届きました！":"注文が届きました！");notify(nm(v.from)+(isWork(v)?"から作業依頼「"+(v.title||"")+"」":"から注文が届きました"));if(view!=="home")unread++}}
   }
+  if(!s.metadata.fromCache){if(inc)ldIn=true;else ldOut=true}
   if(inc&&!s.metadata.fromCache)firstIn=false;
-  resolve([...orders.values()].flatMap(o=>[o.from,o.to]));ok(s);render();
+  resolve([...orders.values()].flatMap(o=>[o.from,o.to]));ok(s);render();checkLevel();
  };
  db.collection("orders").where("to","==",me).onSnapshot(s=>take(s,true),fail);
  db.collection("orders").where("from","==",me).onSnapshot(s=>take(s,false),fail);
