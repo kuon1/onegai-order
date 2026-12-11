@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>おねがいオーダー</title>
-<meta name="claude:search" content="おねがいオーダーは、引き受けたおねがいをチェックリスト付きのタスクで管理できる、フレンドコードで相互フォローした友だち同士で、おつかいやお願いを注文し合えるモバイルオーダー風アプリ。ファミリーマート・セブン-イレブン・ローソン・スーパー・ドン・キホーテ・ダイソー・Seriaのメニューから品物を選んでカートに入れ（よく買う物はお気に入り登録）、「くださいっ！」「くださいっ！(条件付き)」「割り勘」「金は出す！」から選んで送信します。条件付きでは受け取った相手が交換条件を出し、頼んだ側がOKすると成立します。届いた注文は受付・購入・受け取りまで注文番号つきのチケットで進み、精算タブで貸し借りが分かります。黄色い注文票のような見た目です。">
+<meta name="claude:search" content="おねがいオーダーは、買いものから日常・仕事の作業依頼まで頼めて、進捗を％とワンタップで報告し合える、引き受けたおねがいをチェックリスト付きのタスクで管理できる、フレンドコードで相互フォローした友だち同士で、おつかいやお願いを注文し合えるモバイルオーダー風アプリ。ファミリーマート・セブン-イレブン・ローソン・スーパー・ドン・キホーテ・ダイソー・Seriaのメニューから品物を選んでカートに入れ（よく買う物はお気に入り登録）、「くださいっ！」「くださいっ！(条件付き)」「割り勘」「金は出す！」から選んで送信します。条件付きでは受け取った相手が交換条件を出し、頼んだ側がOKすると成立します。届いた注文は受付・購入・受け取りまで注文番号つきのチケットで進み、精算タブで貸し借りが分かります。黄色い注文票のような見た目です。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
@@ -93,6 +93,20 @@ details.note a{color:inherit;overflow-wrap:anywhere}details.note summary{cursor:
 .chk input{width:24px;height:24px;min-height:0;accent-color:var(--red);flex:none}
 .chk.on span{text-decoration:line-through;color:var(--mut)}
 .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:var(--red)}
+.pbig{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.prow{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:8px}
+.mood{display:inline-block;font-weight:800;font-size:13px;padding:3px 10px;border-radius:99px;color:#fff;white-space:nowrap}
+.pp{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
+.pp button{border:2px solid var(--ink);background:var(--card);font-weight:800;padding:0}
+.pp button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.mm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:6px}
+.mm button{border:2px solid var(--line);background:var(--card);font-weight:800;font-size:14px}
+.mm button[aria-pressed=true]{border-color:currentColor}
+.ping{background:var(--band);color:#1d1a12;border-radius:12px;padding:10px 12px;margin:10px 0 0;font-weight:800}
+.log{list-style:none;margin:8px 0 0;padding:0;font-size:14px}.log li{padding:6px 0;border-top:1px dashed var(--line);overflow-wrap:anywhere}.log small{color:var(--mut)}
+.prio{font-size:13px;font-weight:800;padding:2px 10px;border-radius:99px;border:1.5px solid currentColor;white-space:nowrap}
+.prio.high{color:var(--red)}
+.tpl{display:flex;flex-wrap:wrap;gap:6px}.tpl button{border:1.5px solid var(--line);background:var(--card);padding:0 12px;font-size:14px}
 .add2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
 .code{font-size:28px;font-weight:800;letter-spacing:.12em;font-variant-numeric:tabular-nums}
 .add{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:6px;margin-top:10px}
@@ -190,10 +204,11 @@ function render(){
  $("#bdg").hidden=!unread;$("#bdg").textContent=unread;
  ({home:rHome,tasks:rTasks,order:rOrder,friends:rFriends,settle:rSettle})[view]();
  const nt=myTasks().length;$("#tbdg").hidden=!nt;$("#tbdg").textContent=nt;
- const items=cartItems();$("#cart").hidden=!(view==="order"&&items.length);
+ const items=cartItems();$("#cart").hidden=!(view==="order"&&mode==="shop"&&items.length);
  $("#cartBtn").innerHTML=`<span>${items.reduce((s,i)=>s+i.qty,0)}点・目安 ${yen(est(items))}</span><span>注文内容を確認 →</span>`;
 }
 function ticket(o){
+ if(isWork(o))return workTicket(o);
  const inc=o.to===me,J=o.type==="joken",SS=J?STJ:ST,SL=J?STLJ:STL,idx=SS.indexOf(o.status),x=o.status==="declined"||o.status==="cancelled";
  const items=(Array.isArray(o.items)?o.items:[]).map(i=>`<li><span>${i.shop&&i.shop!=="おねがい"?`<small class="note">${esc(i.shop)}｜</small>`:""}${esc(i.name)} × ${esc(i.qty)}</span><span>${Number(i.price)?yen(i.price*i.qty):"—"}</span></li>`).join("");
  let acts="";
@@ -253,19 +268,157 @@ function rTasks(){
  const fin=[...orders.values()].filter(o=>o.to===me&&["bought","done"].includes(o.status)).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0)).slice(0,10);
  resolve(ts.concat(wait,pr,fin).flatMap(o=>[o.from,o.to]));
  $("#v-tasks").innerHTML=`<h2 style="margin-top:4px">やること ${ts.length}</h2>
- ${ts.map(o=>taskCard(o,true)).join("")||'<p class="note">いま引き受けているおねがいはありません。届いた注文で「受ける！」を押すと、ここに追加されます。</p>'}
+ ${ts.map(o=>isWork(o)?workCard(o,true):taskCard(o,true)).join("")||'<p class="note">いま引き受けているおねがいはありません。届いた注文で「受ける！」を押すと、ここに追加されます。</p>'}
  ${pr.length?`<h2>果たす約束</h2>${pr.map(o=>`<div class="row"><div class="nm">${esc(o.cond||"")}<small>${esc(nm(o.to))}との交換条件・相手が「条件を果たしてもらった」を押すと完了</small></div></div>`).join("")}`:""}
- ${wait.length?`<h2>頼んでいるもの</h2>${wait.map(o=>taskCard(o,false)).join("")}`:""}
- ${fin.length?`<h2>完了したおねがい</h2>${fin.map(o=>`<div class="row"><div class="nm">${esc(nm(o.from))} のおねがい<small>${esc((Array.isArray(o.items)?o.items:[]).map(i=>i.name).join("、"))}・${o.status==="done"?"受け取り済み":"購入済み"}</small></div><span>✅</span></div>`).join("")}`:""}`;
+ ${wait.length?`<h2>頼んでいるもの</h2>${wait.map(o=>isWork(o)?workCard(o,false):taskCard(o,false)).join("")}`:""}
+ ${fin.length?`<h2>完了したおねがい</h2>${fin.map(o=>`<div class="row"><div class="nm">${esc(nm(o.from))} の${isWork(o)?"作業依頼":"おねがい"}<small>${isWork(o)?esc(o.title||""):esc((Array.isArray(o.items)?o.items:[]).map(i=>i.name).join("、"))}・${o.status==="done"?(isWork(o)?"確認済み":"受け取り済み"):(isWork(o)?"完了報告済み":"購入済み")}</small></div><span>✅</span></div>`).join("")}`:""}`;
 }
 async function toggleCheck(id,i,on){
  const o=orders.get(id);if(!o)return;const ck=checksOf(o);ck[i]=on;
  orders.set(id,Object.assign({},o,{checks:ck}));render();
- try{await db.doc("orders/"+id).update({checks:ck,updatedAt:Date.now()})}catch(e){orders.set(id,o);render();toast("チェックを保存できませんでした")}
+ const cp=Math.round(ck.filter(Boolean).length/(ck.length||1)*100),np=on?Math.max(Number(o.progress)||0,cp):Math.min(Number(o.progress)||0,cp);
+ const ex=isWork(o)&&ck.length?{progress:np,lastUpdateAt:Date.now(),log:pushLog(o,{p:np,text:(on?"✓ ":"↺ ")+String((o.items[i]||{}).name||"")})}:{};
+ if(ex.progress!=null)orders.set(id,Object.assign({},o,{checks:ck},ex));
+ try{await db.doc("orders/"+id).update(Object.assign({checks:ck,updatedAt:Date.now()},ex))}catch(e){orders.set(id,o);render();toast("チェックを保存できませんでした")}
 }
 document.addEventListener("change",e=>{const c=e.target.closest("[data-chk]");if(!c)return;toggleCheck(c.closest(".task").dataset.id,Number(c.dataset.chk),c.checked)});
 document.addEventListener("click",e=>{const b=e.target.closest("[data-tbuy]");if(!b)return;const id=b.closest(".task").dataset.id,o=orders.get(id);
  const ck=checksOf(o);if(ck.length&&!ck.every(Boolean)&&!b.dataset.sure){b.dataset.sure="1";b.textContent="未チェックがあります。それでも完了";return}buySheet(id)});
+/* ---------- 作業依頼 ---------- */
+const WORK_T={
+ "日常":[["荷物を受け取って",[]],["ゴミ出し",[]],["傘を持ってきて",[]],["駅まで送って",[]],["ペットのお世話",["ごはん","水","散歩"]],["植物に水やり",[]],["朝起こして",[]]],
+ "家事":[["部屋の掃除",["掃除機","拭き掃除","片付け"]],["洗濯",["洗う","干す","たたむ"]],["料理・作り置き",["買い出し","調理","片付け"]],["お風呂・トイレ掃除",["お風呂","トイレ"]],["布団干し",["干す","取り込む"]]],
+ "仕事":[["資料作成",["構成を決める","下書き","仕上げ","共有"]],["レビュー・チェック",["目を通す","指摘をまとめる","返す"]],["調べもの",["情報を集める","まとめる","共有"]],["連絡・日程調整",["候補を出す","相手に連絡","確定して共有"]],["データ入力",["入力","見直し"]],["会議の準備",["議題","資料","会場・URL"]],["議事録",["メモ","清書","共有"]],["見積もり・請求書",["作成","確認","送付"]]],
+ "勉強・その他":[["わからない所を教えて",[]],["ノートを見せて",[]],["写真・動画の編集",["選ぶ","編集","書き出し"]],["PC・スマホの設定",[]],["引っ越しの手伝い",["荷造り","運ぶ","片付け"]]]
+};
+const PRIO={high:"急ぎ",mid:"普通",low:"いつでも"};
+const MOODS={ok:["順調","#2f9e44"],wait:["確認待ち","#2a6df4"],late:["少し遅れ","#d9480f"],help:["相談したい","#e03131"]};
+const PHR=["着手しました","半分くらい終わりました","あと少しです","今日中に終わりそう","確認したいことがあります","少し時間をください"];
+const REACT=["ありがとう！","急ぎでお願い","ゆっくりでOK","了解です"];
+const WTYPES={kudasai:["くださいっ！","無償でおねがい"],joken:["くださいっ！(条件付き)","相手の条件しだい"],kanedasu:["金は出す！","お礼を払う"]};
+const isWork=o=>o&&o.kind==="work";
+let mode="shop",wcat="日常",wForce=true;
+let wd={title:"",detail:"",subs:"",prio:"mid",due:"",reward:"",type:"kudasai"};
+try{const w=JSON.parse(localStorage.getItem("onegai-wdraft")||"null");if(w)wd=Object.assign(wd,w)}catch(e){}
+const saveW=()=>{try{localStorage.setItem("onegai-wdraft",JSON.stringify(wd))}catch(e){}};
+const ago=t=>{if(!t)return"";const m=Math.round((Date.now()-t)/6e4);return m<1?"たった今":m<60?m+"分前":m<1440?Math.round(m/60)+"時間前":Math.round(m/1440)+"日前"};
+const lastLog=(o,by)=>{const l=Array.isArray(o.log)?o.log:[];for(let i=l.length-1;i>=0;i--)if(!by||l[i].by===by)return l[i];return null};
+function pushLog(o,e){const l=(Array.isArray(o.log)?o.log:[]).slice(-39);l.push(Object.assign({by:me,at:Date.now()},e));return l}
+const modeSeg=()=>`<div class="seg" role="group" style="margin-top:4px"><button data-mode="shop" aria-pressed="${mode==="shop"}">お買いもの</button><button data-mode="work" aria-pressed="${mode==="work"}">作業依頼</button></div>`;
+function rOrderWork(){
+ const ms=mutuals();resolve(ms);if(draft.to&&!ms.includes(draft.to))draft.to=null;
+ const fr=ms.length?`<div class="friends">${ms.map(id=>`<button class="chip" data-to="${esc(id)}" aria-pressed="${draft.to===id}">${esc(nm(id))}</button>`).join("")}</div>`:`<div class="banner">相互フォローの友だちがまだいません。<button class="btn" data-go="friends">フレンドを探す</button></div>`;
+ if($("#wF")&&!wForce){$("#wfr").innerHTML=fr;$("#wsend").disabled=!draft.to;return}
+ wForce=false;
+ $("#v-order").innerHTML=`${modeSeg()}<h2>だれに頼む？</h2><div id="wfr">${fr}</div>
+ <h2>お礼の形</h2><div class="types" style="grid-template-columns:repeat(3,minmax(0,1fr))">${Object.entries(WTYPES).map(([k,[a,b]])=>`<button data-wtype="${k}" aria-pressed="${wd.type===k}">${a.replace("(条件付き)","<span style='white-space:nowrap'>(条件付き)</span>")}<small>${b}</small></button>`).join("")}</div>
+ <h2>よくあるおねがい</h2><div class="cats">${Object.keys(WORK_T).map(c=>`<button data-wcat="${esc(c)}" aria-pressed="${c===wcat}">${esc(c)}</button>`).join("")}</div>
+ <div class="tpl">${WORK_T[wcat].map(([t],i)=>`<button data-tpl="${i}">${esc(t)}</button>`).join("")}</div>
+ <form id="wF"><label class="f" for="wt">なにをしてほしい？</label><input id="wt" maxlength="40" required placeholder="例：来週の会議資料を作って" value="${esc(wd.title)}">
+ <label class="f" for="ws">やることリスト（1行に1つ・任意）</label><textarea id="ws" maxlength="600" placeholder="例：&#10;構成を決める&#10;下書き&#10;仕上げ">${esc(wd.subs)}</textarea>
+ <label class="f" for="wdt">くわしく（任意）</label><textarea id="wdt" maxlength="500" placeholder="例：A4で3枚くらい。去年の資料はドライブにあります">${esc(wd.detail)}</textarea>
+ <label class="f" for="wdu">いつまで（任意）</label><input id="wdu" type="datetime-local" value="${esc(wd.due)}">
+ <label class="f">急ぎ具合</label><div class="seg" role="group">${Object.entries(PRIO).map(([k,v])=>`<button type="button" data-prio="${k}" aria-pressed="${wd.prio===k}">${v}</button>`).join("")}</div>
+ ${wd.type==="kanedasu"?`<label class="f" for="wr">お礼の金額（円）</label><input id="wr" type="number" inputmode="numeric" min="0" placeholder="例：1000" value="${esc(wd.reward)}">`:""}
+ <div class="acts" style="padding:16px 0 0"><button class="btn main" id="wsend" ${draft.to?"":"disabled"}>この内容で依頼する</button></div></form>
+ <p class="note">相手が受けると、相手の「タスク」に入ります。進捗は％とひとことで届き、「進捗どう？」でいつでも確認できます。</p>`;
+ const sync=()=>{wd.title=$("#wt").value;wd.subs=$("#ws").value;wd.detail=$("#wdt").value;wd.due=$("#wdu").value;if($("#wr"))wd.reward=$("#wr").value;saveW()};
+ for(const el of document.querySelectorAll("#wF input,#wF textarea"))el.oninput=sync;
+ $("#wF").onsubmit=async e=>{e.preventDefault();sync();if(!draft.to)return toast("だれに頼むか選んでください");const title=wd.title.trim();if(!title)return;
+  const subs=wd.subs.split("\n").map(x=>x.trim()).filter(Boolean).slice(0,30);
+  const items=(subs.length?subs:[title]).map(n=>({name:n.slice(0,60),qty:1,price:0,shop:"作業"}));
+  const reward=wd.type==="kanedasu"?Math.max(0,Math.round(Number(wd.reward)||0)):0,now=Date.now(),b=$("#wsend");b.disabled=true;
+  try{await db.collection("orders").doc().set({kind:"work",from:me,to:draft.to,type:wd.type,title,items,est:reward,note:wd.detail.trim(),place:"",when:"",prio:wd.prio,dueAt:wd.due?(new Date(wd.due).getTime()||null):null,checks:items.map(()=>false),progress:0,mood:"",log:[],status:"sent",total:null,createdAt:now,updatedAt:now});
+   toast(nm(draft.to)+" に依頼しました！");wd={title:"",detail:"",subs:"",prio:"mid",due:"",reward:"",type:wd.type};saveW();wForce=true;view="home";homeTab="out";render();
+  }catch(err){b.disabled=false;toast("送信できませんでした")}};
+}
+function progBlock(o){const p=Math.max(0,Math.min(100,Number(o.progress)||0)),M=MOODS[o.mood];
+ return `<div class="prow"><span class="pbig">${p}<small style="font-size:18px">%</small></span>${M?`<span class="mood" style="background:${M[1]}">${M[0]}</span>`:""}<span class="note">${o.lastUpdateAt?esc(ago(o.lastUpdateAt))+"に更新":"まだ報告なし"}</span></div><div class="bar"><i style="width:${p}%"></i></div>`}
+function logList(o,n){const l=(Array.isArray(o.log)?o.log:[]).slice(-n).reverse();if(!l.length)return"";
+ return `<ul class="log">${l.map(e=>`<li><small>${esc(ago(e.at))}・${esc(nm(e.by))}</small><br>${e.p!=null?"<b>"+esc(e.p)+"%</b> ":""}${MOODS[e.mood]?"【"+esc(MOODS[e.mood][0])+"】":""}${esc(e.text||"")}</li>`).join("")}</ul>`}
+function workHead(o,mine){const dl=dueLabel(o.dueAt),other=mine?o.from:o.to;
+ return `<h3>${esc(o.title||"作業依頼")}</h3><div class="prow" style="margin-top:6px"><span class="note">${mine?esc(nm(other))+" から":esc(nm(other))+" が担当"}</span><span class="type t-${esc(o.type)}">${esc((WTYPES[o.type]||TYPES[o.type]||["?"])[0])}</span>${o.prio&&o.prio!=="mid"?`<span class="prio ${esc(o.prio)}">${esc(PRIO[o.prio]||"")}</span>`:""}${dl?`<span class="due${dl.late?" late":""}">${esc(dl.t)}</span>`:""}</div>
+ ${o.note?`<div class="meta" style="padding:6px 0 0">${esc(o.note)}</div>`:""}${o.type==="joken"&&o.cond?`<div class="meta" style="padding:4px 0 0">交換条件：${esc(o.cond)}</div>`:""}${o.type==="kanedasu"&&o.est?`<div class="meta" style="padding:4px 0 0">お礼：${yen(o.est)}</div>`:""}`}
+function subList(o,mine){const items=Array.isArray(o.items)?o.items:[],ck=checksOf(o);if(items.length<2&&!mine)return"";
+ return items.map((it,i)=>mine?`<label class="chk${ck[i]?" on":""}"><input type="checkbox" data-chk="${i}" ${ck[i]?"checked":""}><span>${esc(it.name)}</span></label>`:`<div class="chk${ck[i]?" on":""}" style="cursor:default">${ck[i]?"✅":"⬜"}<span>${esc(it.name)}</span></div>`).join("")}
+function workCard(o,mine){
+ const dl=dueLabel(o.dueAt),p=Number(o.progress)||0,pinged=o.pingAt&&o.pingAt>(o.lastUpdateAt||0);
+ if(mine)return `<div class="task${dl&&dl.late?" late":""}" data-id="${esc(o.id)}">${workHead(o,true)}
+  ${pinged?`<div class="ping">${esc(nm(o.from))}から「進捗どう？」が届いています。下のボタンで返せます。</div>`:""}
+  ${progBlock(o)}
+  <div class="pp" role="group" aria-label="進捗">${[0,25,50,75,100].map(v=>`<button data-pp="${v}" aria-pressed="${p===v}">${v}%</button>`).join("")}</div>
+  <div class="mm" role="group" aria-label="状況">${Object.entries(MOODS).map(([k,[l,c]])=>`<button data-mood="${k}" aria-pressed="${o.mood===k}" style="color:${c}">${l}</button>`).join("")}</div>
+  <div class="acts" style="padding:10px 0 0"><button class="btn" data-rep="1">ひとこと付きで報告</button></div>
+  ${subList(o,true)}
+  <div class="acts" style="padding:12px 0 0"><button class="btn main" data-wdone="1">完了報告する</button></div>
+  <details><summary class="note" style="min-height:32px;cursor:pointer">やりとりの履歴</summary>${logList(o,40)||'<p class="note">まだありません</p>'}</details></div>`;
+ const recent=o.pingAt&&Date.now()-o.pingAt<30*6e4&&pinged;
+ return `<div class="task${dl&&dl.late?" late":""}" data-id="${esc(o.id)}">${workHead(o,false)}${progBlock(o)}
+  ${logList(o,2)}${subList(o,false)}
+  <div class="acts" style="padding:12px 0 0"><button class="btn main" data-ping="1" ${recent?"disabled":""}>${recent?"確認中…":"進捗どう？"}</button></div>
+  <div class="presets">${REACT.map(t=>`<button type="button" data-react="${esc(t)}">${esc(t)}</button>`).join("")}</div></div>`;
+}
+function workTicket(o){
+ const inc=o.to===me,J=o.type==="joken",SL=J?["送信","条件","成立","完了報告","確認"]:["送信","受付","完了報告","確認"],SS=J?STJ:ST,idx=SS.indexOf(o.status),x=o.status==="declined"||o.status==="cancelled";
+ let acts="";
+ if(J&&inc&&o.status==="sent")acts=`<button class="btn main" data-a="cond">条件を出す</button><button class="btn" data-a="declined">ごめん、むり</button>`;
+ else if(J&&inc&&o.status==="proposed")acts=`<span class="note" style="align-self:center">${esc(nm(o.from))}のOK待ち</span><button class="btn" data-a="cond">条件を変える</button>`;
+ else if(J&&!inc&&o.status==="proposed")acts=`<button class="btn main" data-a="agree">OK！成立</button><button class="btn" data-a="reject">この条件はむり</button><button class="btn" data-a="cancelled">取り消す</button>`;
+ else if(J&&inc&&o.status==="done"&&!o.condDone)acts=`<button class="btn dark" data-a="conddone">条件を果たしてもらった</button>`;
+ else if(inc&&o.status==="sent")acts=`<button class="btn main" data-a="accepted">受ける！</button><button class="btn" data-a="declined">ごめん、むり</button>`;
+ else if(inc&&o.status==="accepted")acts=`<button class="btn main" data-go="tasks">タスクで進捗を報告</button>`;
+ else if(!inc&&o.status==="sent")acts=`<button class="btn" data-a="cancelled">取り消す</button>`;
+ else if(!inc&&o.status==="accepted")acts=`<button class="btn main" data-go="tasks">進捗を見る</button>`;
+ else if(!inc&&o.status==="bought")acts=`<button class="btn main" data-a="done">確認OK${o.type==="kanedasu"&&o.total?"・お礼を払った":""}</button><button class="btn" data-redo="1">直してほしい</button>`;
+ const xl=o.status==="declined"?"お断りされました":o.status==="cancelled"?"取り消しました":"";
+ const pay=(o.status==="bought"||o.status==="done")&&o.type==="kanedasu"&&o.total?`<div class="pay"><span>${inc?nm(o.from)+"から受け取るお礼":"払うお礼"}</span><span>${yen(o.total)}</span></div>`:"";
+ const items=Array.isArray(o.items)?o.items:[];
+ return `<article class="tk" data-id="${esc(o.id)}">
+ <div class="tk-top"><div class="no"><small>依頼番号</small>${ticketNo(o.id)}</div>
+ <div class="who">${inc?"<span class='note'>作業依頼が届きました</span><br><b>"+esc(nm(o.from))+"</b> から":"<b>"+esc(nm(o.to))+"</b> へ依頼"}</div>
+ <span class="type t-${esc(o.type)}">${esc((WTYPES[o.type]||TYPES[o.type]||["?"])[0])}</span></div>
+ <div class="perf"></div><div style="padding:10px 16px 0"><b style="font-size:18px">${esc(o.title||"")}</b>${o.prio&&o.prio!=="mid"?` <span class="prio ${esc(o.prio)}">${esc(PRIO[o.prio]||"")}</span>`:""}</div>
+ ${items.length>1?`<ul class="items">${items.map(i=>`<li><span>・${esc(i.name)}</span></li>`).join("")}</ul>`:""}
+ <div class="meta" style="padding-top:8px">${o.note?`<div>${esc(o.note)}</div>`:""}${o.dueAt?`<div>期限：${esc(fmtDue(o.dueAt))}</div>`:""}${o.type==="kanedasu"&&o.est?`<div>お礼：${yen(o.est)}</div>`:""}<div>${esc(new Date(o.createdAt).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}))}${xl?"・"+xl:""}</div></div>
+ ${["accepted","bought"].includes(o.status)?`<div style="padding:0 16px">${progBlock(o)}</div>`:""}
+ ${J?condBox(o,inc):""}<div class="steps${x?" x":""}" style="--n:${SL.length}">${SL.map((l,i)=>`<span class="${!x&&i<=idx?"on":""}">${l}</span>`).join("")}</div>
+ ${pay}${acts?`<div class="acts">${acts}</div>`:""}</article>`;
+}
+async function wUpdate(id,patch,logE){const o=orders.get(id);if(!o)return;const now=Date.now();
+ const up=Object.assign({},patch,{updatedAt:now});if(logE)up.log=pushLog(o,logE);
+ if(logE&&logE.kind!=="react"&&logE.kind!=="ping")up.lastUpdateAt=now;
+ orders.set(id,Object.assign({},o,up));render();
+ try{await db.doc("orders/"+id).update(up)}catch(e){orders.set(id,o);render();toast("送れませんでした")}}
+function repSheet(id){const o=orders.get(id);let p=Number(o.progress)||0,m=o.mood||"ok";
+ openSheet(`<h2 style="margin-top:0">進捗を報告</h2><div class="pp" id="rpp">${[0,25,50,75,100].map(v=>`<button type="button" data-rp="${v}" aria-pressed="${p===v}">${v}%</button>`).join("")}</div>
+ <div class="mm" id="rmm">${Object.entries(MOODS).map(([k,[l,c]])=>`<button type="button" data-rm="${k}" aria-pressed="${m===k}" style="color:${c}">${l}</button>`).join("")}</div>
+ <form id="repF"><label class="f" for="rt">ひとこと</label><textarea id="rt" maxlength="200" placeholder="例：構成まで終わりました。明日下書きします"></textarea>
+ <div class="presets">${PHR.map(t=>`<button type="button" data-rph="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+ <div class="acts" style="padding:14px 0 0"><button class="btn main">送る</button><button type="button" class="btn" data-close>やめる</button></div></form>`);
+ $("#sheet").onclick=e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.rp!=null){p=Number(b.dataset.rp);for(const x of document.querySelectorAll("[data-rp]"))x.setAttribute("aria-pressed",x===b)}
+  if(b.dataset.rm){m=b.dataset.rm;for(const x of document.querySelectorAll("[data-rm]"))x.setAttribute("aria-pressed",x===b)}
+  if(b.dataset.rph){$("#rt").value=b.dataset.rph}};
+ $("#repF").onsubmit=e=>{e.preventDefault();const t=$("#rt").value.trim();closeSheet();$("#sheet").onclick=null;wUpdate(id,{progress:p,mood:m},{p,mood:m,text:t})};
+}
+function redoSheet(id){openSheet(`<h2 style="margin-top:0">直してほしいところ</h2><form id="rdF"><textarea id="rdt" maxlength="200" required placeholder="例：2ページ目の数字だけ最新にしてほしい"></textarea><div class="acts" style="padding:14px 0 0"><button class="btn main">戻す</button><button type="button" class="btn" data-close>やめる</button></div></form>`);
+ $("#rdF").onsubmit=e=>{e.preventDefault();const t=$("#rdt").value.trim();if(!t)return;closeSheet();const o=orders.get(id);
+  wUpdate(id,{status:"accepted",progress:Math.min(Number(o.progress)||0,90),mood:""},{kind:"react",text:"直してほしい：「"+t+"」"})}}
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.mode){mode=b.dataset.mode;wForce=true;render();return}
+ if(b.dataset.wcat){wcat=b.dataset.wcat;wForce=true;render();return}
+ if(b.dataset.wtype){wd.type=b.dataset.wtype;saveW();wForce=true;render();return}
+ if(b.dataset.prio){wd.prio=b.dataset.prio;saveW();for(const x of document.querySelectorAll("[data-prio]"))x.setAttribute("aria-pressed",x===b);return}
+ if(b.dataset.tpl!=null&&WORK_T[wcat]){const [t,sub]=WORK_T[wcat][Number(b.dataset.tpl)];wd.title=t;wd.subs=sub.join("\n");saveW();$("#wt").value=t;$("#ws").value=wd.subs;return}
+ const card=b.closest(".task,.tk"),id=card&&card.dataset.id;if(!id)return;const o=orders.get(id);if(!o)return;
+ if(b.dataset.pp!=null){const v=Number(b.dataset.pp);wUpdate(id,{progress:v,mood:o.mood||"ok"},{p:v,mood:o.mood||"ok",text:""});return}
+ if(b.dataset.mood){wUpdate(id,{mood:b.dataset.mood},{p:Number(o.progress)||0,mood:b.dataset.mood,text:""});return}
+ if(b.dataset.rep){repSheet(id);return}
+ if(b.dataset.wdone){wUpdate(id,{status:"bought",progress:100,mood:"ok",total:o.type==="kanedasu"?(Number(o.est)||0):0},{p:100,mood:"ok",text:"完了しました！"});toast("完了報告を送りました");return}
+ if(b.dataset.ping){b.disabled=true;wUpdate(id,{pingAt:Date.now()},{kind:"ping",text:"進捗どう？"});toast("進捗確認を送りました");return}
+ if(b.dataset.react){wUpdate(id,{},{kind:"react",text:b.dataset.react});toast("送りました");return}
+ if(b.dataset.redo){redoSheet(id);return}
+});
 function rHome(){
  const all=[...orders.values()].sort((a,b)=>b.createdAt-a.createdAt);
  const list=all.filter(o=>homeTab==="in"?o.to===me:o.from===me);
@@ -276,13 +429,14 @@ function rHome(){
  ${past.length?`<h2>これまで</h2>${past.slice(0,30).map(ticket).join("")}`:""}`;
 }
 function rOrder(){
+ if(mode==="work")return rOrderWork();
  const ms=mutuals();resolve(ms);
  if(draft.to&&!ms.includes(draft.to))draft.to=null;
  const cats=[FAV].concat(MENU.shops.map(x=>x.name));if(!cats.includes(cat))cat=cats[1];const items=shopItems(cat);
  const busy=menuRun.requestedAt&&!(menuRun.finishedAt>menuRun.requestedAt)&&Date.now()-menuRun.requestedAt<20*60e3;
  const upd=new Date(MENU.updatedAt||0);
  const sx=($("#v-order .cats")||{}).scrollLeft||0,fx=($("#v-order .friends")||{}).scrollLeft||0;
- $("#v-order").innerHTML=`<h2 style="margin-top:4px">だれに頼む？</h2>
+ $("#v-order").innerHTML=`${modeSeg()}<h2>だれに頼む？</h2>
  ${ms.length?`<div class="friends">${ms.map(id=>`<button class="chip" data-to="${esc(id)}" aria-pressed="${draft.to===id}">${esc(nm(id))}</button>`).join("")}</div>`:`<div class="banner">相互フォローの友だちがまだいません。<button class="btn" data-go="friends">フレンドを探す</button></div>`}
  <h2>払い方</h2><div class="types">${Object.entries(TYPES).map(([k,[a,b]])=>`<button data-type="${k}" aria-pressed="${draft.type===k}">${a.replace("(条件付き)","<span style='white-space:nowrap'>(条件付き)</span>")}<small>${b}</small></button>`).join("")}</div>
  <div class="mh"><h2>メニュー</h2></div>
@@ -471,10 +625,19 @@ async function start(u){
    if(ch.type==="removed"){orders.delete(d.id);continue}
    if(v.from!==me&&v.to!==me)continue;const prev=orders.get(d.id);orders.set(d.id,v);
    if(!inc&&prev&&v.status==="proposed"&&(prev.status!=="proposed"||prev.cond!==v.cond)){toast(nm(v.to)+"から条件が届きました");notify(nm(v.to)+"から交換条件が届きました");if(view!=="home")unread++}
-   if(!inc&&prev&&prev.status!==v.status&&["accepted","declined","bought"].includes(v.status)&&v.type!=="joken"||(!inc&&prev&&v.type==="joken"&&prev.status!==v.status&&["declined","bought"].includes(v.status))){const m={accepted:"注文を受けてくれました",declined:"注文がお断りされました",bought:"買えたそうです！"}[v.status];toast(nm(v.to)+"："+m);notify(nm(v.to)+"："+m)}
+   if(isWork(v)&&prev){
+    if(!inc&&v.lastUpdateAt&&v.lastUpdateAt!==prev.lastUpdateAt&&v.status==="accepted"){const L=lastLog(v,v.to),m=(v.progress||0)+"%"+(MOODS[v.mood]?"・"+MOODS[v.mood][0]:"")+(L&&L.text?"「"+L.text+"」":"");toast(nm(v.to)+"："+m);notify(nm(v.to)+"の進捗："+m)}
+    if(inc&&v.pingAt&&v.pingAt!==prev.pingAt){toast(nm(v.from)+"から進捗確認が届きました");notify(nm(v.from)+"から「進捗どう？」")}
+    const nl=Array.isArray(v.log)?v.log:[],pl=Array.isArray(prev.log)?prev.log:[];const L=nl[nl.length-1];
+    if(nl.length>pl.length&&L&&L.by!==me&&L.kind==="react"){toast(nm(L.by)+"："+L.text);notify(nm(L.by)+"："+L.text)}
+    if(!inc&&prev.status!==v.status&&v.status==="bought"){toast(nm(v.to)+"から完了報告が届きました");notify(nm(v.to)+"から完了報告「"+(v.title||"")+"」")}
+    if(inc&&prev.status==="bought"&&v.status==="accepted"){toast("直してほしいと戻ってきました");notify(nm(v.from)+"：直してほしいところがあります")}
+    if(inc&&prev.status!==v.status&&v.status==="done"){toast(nm(v.from)+"が確認OKしました！")}
+   }
+   if(!isWork(v)&&(!inc&&prev&&prev.status!==v.status&&["accepted","declined","bought"].includes(v.status)&&v.type!=="joken"||(!inc&&prev&&v.type==="joken"&&prev.status!==v.status&&["declined","bought"].includes(v.status)))){const m={accepted:"注文を受けてくれました",declined:"注文がお断りされました",bought:"買えたそうです！"}[v.status];toast(nm(v.to)+"："+m);notify(nm(v.to)+"："+m)}
    if(inc&&prev&&v.type==="joken"&&prev.status==="proposed"&&v.status==="accepted"){toast("交換条件が成立！タスクに追加しました");notify("交換条件が成立しました")}
    if(inc&&prev&&v.type==="joken"&&prev.status==="proposed"&&v.status==="sent")toast("条件が断られました。別の条件を出せます");
-   if(inc&&!seenIn.has(d.id)){seenIn.add(d.id);if(!firstIn&&v.status==="sent"){resolve([v.from]);toast("注文が届きました！");notify(nm(v.from)+"から注文が届きました");if(view!=="home")unread++}}
+   if(inc&&!seenIn.has(d.id)){seenIn.add(d.id);if(!firstIn&&v.status==="sent"){resolve([v.from]);toast(isWork(v)?"作業依頼が届きました！":"注文が届きました！");notify(nm(v.from)+(isWork(v)?"から作業依頼「"+(v.title||"")+"」":"から注文が届きました"));if(view!=="home")unread++}}
   }
   if(inc&&!s.metadata.fromCache)firstIn=false;
   resolve([...orders.values()].flatMap(o=>[o.from,o.to]));ok(s);render();
